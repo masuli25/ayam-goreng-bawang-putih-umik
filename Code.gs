@@ -1,0 +1,759 @@
+
+const SPREADSHEET_ID = '1nqqVCMxU4zD1rPjdBzIJON92ZnGlFil2';
+const ADMIN_PIN = 'GANTI_DENGAN_PIN_ADMIN_BARU';
+
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.cek === '1') {
+  return cekPesananUMIK();
+} 
+  if (e && e.parameter && e.parameter.admin === '1') {
+  return HtmlService.createHtmlOutputFromFile('Admin')
+    .setTitle('UMIK Admin Panel')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+
+    const data = {
+      produk: readSheet(ss, 'PRODUK').filter(p =>
+        String(p.tersedia).toUpperCase() === 'YA'
+      ),
+      pengaturan: readSheet(ss, 'PENGATURAN'),
+      kategori: readSheet(ss, 'KATEGORI'),
+      pilihan: readSheet(ss, 'PILIHAN')
+    };
+
+
+    const result = {
+      success: true,
+      data: data
+    };
+
+    const callback = e && e.parameter ? e.parameter.callback : '';
+
+    if (callback) {
+      if (!/^[a-zA-Z_$][0-9a-zA-Z_$]*$/.test(callback)) {
+        throw new Error('Nama callback tidak valid.');
+      }
+
+      return ContentService
+        .createTextOutput(callback + '(' + JSON.stringify(result) + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+
+    return ContentService
+      .createTextOutput(JSON.stringify(result))
+      .setMimeType(ContentService.MimeType.JSON);
+
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({
+        success: false,
+        message: err.message
+      }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+
+
+function doPost(e) {
+  try {
+    let body = {};
+
+    // Menerima kiriman formulir website maupun JSON.
+    if (e && e.parameter && e.parameter.action) {
+      body = e.parameter;
+    } else if (e && e.postData && e.postData.contents) {
+      body = JSON.parse(e.postData.contents);
+    }
+
+    // Pesanan pelanggan tidak memerlukan PIN Admin.
+    if (body.action === 'saveOrder') {
+      const payload = body.payload
+        ? JSON.parse(body.payload)
+        : body.data;
+
+      const result = saveCustomerOrder(payload);
+      return json({ success: true, result: result });
+    }
+
+    // Perintah Admin tetap wajib menggunakan PIN.
+    if (body.pin !== ADMIN_PIN) {
+      return json({ success: false, message: 'PIN admin salah.' });
+    }
+
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    let result;
+
+    if (body.action === 'saveProduct') {
+      result = saveRow(ss, 'PRODUK', body.data, 'id');
+    } else if (body.action === 'deleteProduct') {
+      result = deleteRow(ss, 'PRODUK', body.id, 'id');
+    } else if (body.action === 'saveSetting') {
+      result = saveRow(ss, 'PENGATURAN', body.data, 'kunci');
+    } else if (body.action === 'saveCategory') {
+      result = saveRow(ss, 'KATEGORI', body.data, 'kategori_id');
+    } else {
+      throw new Error('Perintah tidak dikenal.');
+    }
+
+    return json({ success: true, result: result });
+
+  } catch (err) {
+    return json({ success: false, message: err.message });
+  }
+}
+
+
+function readSheet(ss, name) {
+  const sheet = ss.getSheetByName(name);
+  if (!sheet) throw new Error('Tab ' + name + ' tidak ditemukan.');
+
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+
+  const headers = values[0].map(h => String(h).trim());
+
+  return values.slice(1)
+    .filter(row => row.some(cell => cell !== ''))
+    .map(row => {
+      const obj = {};
+      headers.forEach((header, i) => obj[header] = row[i]);
+      return obj;
+    });
+}
+
+function saveRow(ss, sheetName, data, keyName) {
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) throw new Error('Tab ' + sheetName + ' tidak ditemukan.');
+
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn())
+    .getValues()[0].map(h => String(h).trim());
+
+  if (!data || !data[keyName]) {
+    throw new Error('Kolom ' + keyName + ' wajib diisi.');
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const keyColumn = headers.indexOf(keyName);
+
+  if (keyColumn < 0) throw new Error('Kolom ' + keyName + ' tidak ditemukan.');
+
+  let rowNumber = -1;
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][keyColumn]) === String(data[keyName])) {
+      rowNumber = i + 1;
+      break;
+    }
+  }
+
+  const newRow = headers.map(header =>
+    Object.prototype.hasOwnProperty.call(data, header) ? data[header] : ''
+  );
+
+  if (rowNumber > 0) {
+    sheet.getRange(rowNumber, 1, 1, headers.length).setValues([newRow]);
+  } else {
+    sheet.appendRow(newRow);
+  }
+
+  return 'Data berhasil disimpan.';
+}
+
+function deleteRow(ss, sheetName, id, keyName) {
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) throw new Error('Tab ' + sheetName + ' tidak ditemukan.');
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(h => String(h).trim());
+  const keyColumn = headers.indexOf(keyName);
+
+  if (keyColumn < 0) throw new Error('Kolom ID tidak ditemukan.');
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][keyColumn]) === String(id)) {
+      sheet.deleteRow(i + 1);
+      return 'Data berhasil dihapus.';
+    }
+  }
+
+  throw new Error('Data tidak ditemukan.');
+}
+
+function json(data) {
+  return ContentService
+    .createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function cekPIN(pin) {
+  if (String(pin) !== String(ADMIN_PIN)) {
+    throw new Error('PIN admin salah.');
+  }
+  return true;
+}
+
+function adminGetData(pin) {
+  cekPIN(pin);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+
+  return {
+    produk: readSheet(ss, 'PRODUK'),
+    pengaturan: readSheet(ss, 'PENGATURAN'),
+    kategori: readSheet(ss, 'KATEGORI')
+  };
+}
+
+function adminSaveProduct(pin, data) {
+  cekPIN(pin);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return saveRow(ss, 'PRODUK', data, 'id');
+}
+
+function adminDeleteProduct(pin, id) {
+  cekPIN(pin);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return deleteRow(ss, 'PRODUK', id, 'id');
+}
+
+function adminSaveSetting(pin, data) {
+  cekPIN(pin);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return saveRow(ss, 'PENGATURAN', data, 'kunci');
+}
+
+function adminSaveCategory(pin, data) {
+  cekPIN(pin);
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  return saveRow(ss, 'KATEGORI', data, 'kategori_id');
+}
+
+// =====================================
+// SISTEM PESANAN AYAM BAWANG UMIK
+// =====================================
+
+const ORDER_SHEET = 'PESANAN';
+
+function ensureOrderSheet() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(ORDER_SHEET);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(ORDER_SHEET);
+    sheet.appendRow([
+      'order_id',
+      'created_at',
+      'customer',
+      'phone',
+      'service',
+      'order_time',
+      'address',
+      'payment',
+      'notes',
+      'items_json',
+      'subtotal',
+      'shipping_fee',
+      'total',
+      'status',
+      'completed_at'
+    ]);
+    sheet.setFrozenRows(1);
+    return sheet;
+  }
+
+  // Tambahkan kolom baru di paling kanan. Kolom lama tidak dipindah/ditimpa.
+  const lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastColumn)
+    .getValues()[0].map(h => String(h).trim());
+
+  if (headers.indexOf('completed_at') === -1) {
+    sheet.getRange(1, lastColumn + 1).setValue('completed_at');
+  }
+
+  return sheet;
+}
+
+function saveCustomerOrder(data) {
+  if (!data || !data.customer || !data.items || !data.items.length) {
+    throw new Error('Data pesanan tidak lengkap.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const sheet = ensureOrderSheet();
+    const orderId = 'UMIK-' +
+      Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyyMMdd-HHmmss') +
+      '-' + Math.floor(100 + Math.random() * 900);
+
+    const subtotal = Number(data.subtotal || 0);
+    const record = {
+      order_id: orderId,
+      created_at: new Date(),
+      customer: String(data.customer).substring(0, 100),
+      phone: String(data.phone || '').substring(0, 30),
+      service: String(data.service || ''),
+      order_time: String(data.order_time || ''),
+      address: String(data.address || '').substring(0, 500),
+      payment: String(data.payment || ''),
+      notes: String(data.notes || '').substring(0, 1000),
+      items_json: JSON.stringify(data.items),
+      subtotal: subtotal,
+      shipping_fee: 0,
+      total: subtotal,
+      status: 'BARU',
+      completed_at: ''
+    };
+
+    const lastColumn = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, lastColumn)
+      .getValues()[0].map(h => String(h).trim());
+    const row = headers.map(header =>
+      Object.prototype.hasOwnProperty.call(record, header) ? record[header] : ''
+    );
+
+    sheet.appendRow(row);
+
+    return {
+      order_id: orderId,
+      message: 'Pesanan berhasil disimpan.'
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminUpdateOrderStatus(pin, orderId, status) {
+  cekPIN(pin);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const sheet = ensureOrderSheet();
+    const values = sheet.getDataRange().getValues();
+    const headers = values[0].map(h => String(h).trim());
+    const idCol = headers.indexOf('order_id');
+    const statusCol = headers.indexOf('status');
+    const completedCol = headers.indexOf('completed_at');
+
+    if (idCol === -1 || statusCol === -1 || completedCol === -1) {
+      throw new Error('Kolom pesanan tidak lengkap.');
+    }
+
+    const newStatus = String(status || '').trim();
+
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][idCol]) === String(orderId)) {
+        const oldStatus = String(values[i][statusCol] || '').trim().toUpperCase();
+
+        sheet.getRange(i + 1, statusCol + 1).setValue(newStatus);
+
+        // Catat waktu hanya saat status pertama kali berubah menjadi SELESAI.
+        // Jika status dibuka kembali lalu diselesaikan lagi, waktu selesai diperbarui.
+        if (newStatus.toUpperCase() === 'SELESAI' && oldStatus !== 'SELESAI') {
+          sheet.getRange(i + 1, completedCol + 1).setValue(new Date());
+          sheet.getRange(i + 1, completedCol + 1).setNumberFormat('dd/MM/yyyy HH:mm:ss');
+        }
+
+        return 'Status pesanan diperbarui.';
+      }
+    }
+
+    throw new Error('Pesanan tidak ditemukan.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminGetOrders(pin) {
+  cekPIN(pin);
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName('PESANAN');
+
+  if (!sheet) {
+    throw new Error('Tab PESANAN tidak ditemukan.');
+  }
+
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return [];
+  }
+
+  const headers = values[0].map(h => String(h).trim());
+
+  const orders = values.slice(1)
+    .filter(row => row[0] !== '')
+    .map(row => {
+      const obj = {};
+
+      headers.forEach((header, i) => {
+        obj[header] = row[i];
+      });
+
+      try {
+        obj.items = JSON.parse(obj.items_json || '[]');
+      } catch (e) {
+        obj.items = [];
+      }
+
+      obj.created_at = obj.created_at instanceof Date
+        ? Utilities.formatDate(
+            obj.created_at,
+            'Asia/Jakarta',
+            'dd/MM/yyyy HH:mm'
+          )
+        : String(obj.created_at || '');
+
+      return obj;
+    });
+
+  return orders.reverse();
+}
+
+function adminUpdateShipping(pin, orderId, shippingFee) {
+  cekPIN(pin);
+
+  const sheet = ensureOrderSheet();
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(h => String(h).trim());
+
+  const idCol = headers.indexOf('order_id');
+  const feeCol = headers.indexOf('shipping_fee');
+  const subtotalCol = headers.indexOf('subtotal');
+  const totalCol = headers.indexOf('total');
+
+  if ([idCol, feeCol, subtotalCol, totalCol].includes(-1)) {
+    throw new Error('Struktur kolom PESANAN tidak sesuai.');
+  }
+
+  const fee = Number(shippingFee || 0);
+  if (!Number.isFinite(fee) || fee < 0) {
+    throw new Error('Ongkir tidak valid.');
+  }
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]) === String(orderId)) {
+      const subtotal = Number(values[i][subtotalCol] || 0);
+
+      sheet.getRange(i + 1, feeCol + 1).setValue(fee);
+      sheet.getRange(i + 1, totalCol + 1).setValue(subtotal + fee);
+
+      return {
+        subtotal: subtotal,
+        shipping_fee: fee,
+        total: subtotal + fee
+      };
+    }
+  }
+
+  throw new Error('Pesanan tidak ditemukan.');
+}
+
+function adminUpdateOrderStatus(pin, orderId, status) {
+  cekPIN(pin);
+
+  const sheet = ensureOrderSheet();
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(h => String(h).trim());
+  const idCol = headers.indexOf('order_id');
+  const statusCol = headers.indexOf('status');
+
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][idCol]) === String(orderId)) {
+      sheet.getRange(i + 1, statusCol + 1).setValue(String(status));
+      return 'Status pesanan diperbarui.';
+    }
+  }
+
+  throw new Error('Pesanan tidak ditemukan.');
+}
+
+function tesHasilAdminGetOrders(pin) {
+  const hasil = adminGetOrders(pin);
+
+  return {
+    jumlah: hasil.length,
+    data: hasil.map(order => ({
+      order_id: order.order_id,
+      customer: order.customer,
+      total: order.total,
+      status: order.status
+    }))
+  };
+}
+
+
+function adminGetOrdersForPage(pin) {
+  cekPIN(pin);
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName('PESANAN');
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return [];
+  }
+
+  const values = sheet.getDataRange().getDisplayValues();
+  const headers = values[0].map(h => String(h).trim());
+
+  return values.slice(1)
+    .filter(row => row.some(cell => cell !== ''))
+    .map(row => {
+      const obj = {};
+
+      headers.forEach((header, i) => {
+        obj[header] = String(row[i] || '');
+      });
+
+      try {
+        obj.items = JSON.parse(obj.items_json || '[]');
+      } catch (e) {
+        obj.items = [];
+      }
+
+      obj.subtotal = Number(obj.subtotal || 0);
+      obj.shipping_fee = Number(obj.shipping_fee || 0);
+      obj.total = Number(obj.total || 0);
+
+      return obj;
+    })
+    .reverse();
+}
+
+function adminGetReceiptSettings(pin) {
+  cekPIN(pin);
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName('PENGATURAN');
+
+  const result = {
+    receiptTitle: 'AYAM GORENG BAWANG PUTIH UMIK',
+    receiptHeader: '',
+    receiptFooter: 'TERIMA KASIH SUDAH MEMESAN',
+    receiptFont: 'normal'
+  };
+
+  if (!sheet) return result;
+
+  const values = sheet.getDataRange().getValues();
+
+  values.forEach(row => {
+    const key = String(row[0] || '').trim();
+    const value = row[1];
+
+    if (key === 'receiptTitle') result.receiptTitle = String(value || '');
+    if (key === 'receiptHeader') result.receiptHeader = String(value || '');
+    if (key === 'receiptFooter') result.receiptFooter = String(value || '');
+    if (key === 'receiptFont') result.receiptFont = String(value || 'normal');
+  });
+
+  return result;
+}
+
+function adminSaveReceiptSettings(pin, settings) {
+  cekPIN(pin);
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName('PENGATURAN');
+
+  if (!sheet) {
+    sheet = ss.insertSheet('PENGATURAN');
+  }
+
+  const values = sheet.getDataRange().getValues();
+
+  const settingsMap = {
+    receiptTitle: String(settings.receiptTitle || ''),
+    receiptHeader: String(settings.receiptHeader || ''),
+    receiptFooter: String(settings.receiptFooter || ''),
+    receiptFont: String(settings.receiptFont || 'normal')
+  };
+
+  Object.keys(settingsMap).forEach(key => {
+    let found = false;
+
+    for (let i = 0; i < values.length; i++) {
+      if (String(values[i][0] || '').trim() === key) {
+        sheet.getRange(i + 1, 2).setValue(settingsMap[key]);
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      sheet.appendRow([key, settingsMap[key]]);
+    }
+  });
+
+  return { success: true };
+}
+
+function adminDeleteOrder(pin, orderId) {
+  cekPIN(pin);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName('PESANAN');
+
+    if (!sheet || sheet.getLastRow() < 2) {
+      throw new Error('Data pesanan tidak ditemukan.');
+    }
+
+    const values = sheet.getDataRange().getDisplayValues();
+    const headers = values[0].map(h => String(h).trim());
+
+    const idColumn = headers.indexOf('order_id');
+
+    if (idColumn === -1) {
+      throw new Error('Kolom order_id tidak ditemukan.');
+    }
+
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][idColumn]).trim() === String(orderId).trim()) {
+        sheet.deleteRow(i + 1);
+
+        return {
+          success: true,
+          order_id: orderId
+        };
+      }
+    }
+
+    throw new Error('Pesanan tidak ditemukan.');
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function adminGetSalesReport(pin, filters) {
+  cekPIN(pin);
+
+  filters = filters || {};
+  const startDate = String(filters.startDate || '').trim();
+  const endDate = String(filters.endDate || '').trim();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate) {
+    throw new Error('Rentang tanggal laporan tidak valid.');
+  }
+
+  const sheet = ensureOrderSheet();
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) {
+    return {
+      startDate: startDate, endDate: endDate,
+      orderCount: 0, totalRevenue: 0, menuRevenue: 0,
+      shippingRevenue: 0, totalItems: 0, averageOrderValue: 0,
+      products: [], payments: [], daily: []
+    };
+  }
+
+  const headers = values[0].map(h => String(h).trim());
+  const col = {
+    status: headers.indexOf('status'),
+    completed: headers.indexOf('completed_at'),
+    total: headers.indexOf('total'),
+    subtotal: headers.indexOf('subtotal'),
+    shipping: headers.indexOf('shipping_fee'),
+    payment: headers.indexOf('payment'),
+    items: headers.indexOf('items_json')
+  };
+
+  if (Object.values(col).some(index => index === -1)) {
+    throw new Error('Struktur kolom PESANAN tidak sesuai.');
+  }
+
+  let orderCount = 0;
+  let totalRevenue = 0;
+  let menuRevenue = 0;
+  let shippingRevenue = 0;
+  let totalItems = 0;
+  const products = {};
+  const payments = {};
+  const daily = {};
+
+  values.slice(1).forEach(row => {
+    if (String(row[col.status] || '').trim().toUpperCase() !== 'SELESAI') return;
+
+    const completedAt = row[col.completed];
+    // Pesanan lama yang belum mempunyai completed_at sengaja tidak ditebak tanggalnya.
+    if (!(completedAt instanceof Date) || isNaN(completedAt.getTime())) return;
+
+    const dateKey = Utilities.formatDate(completedAt, 'Asia/Jakarta', 'yyyy-MM-dd');
+    if (dateKey < startDate || dateKey > endDate) return;
+
+    const orderTotal = Number(row[col.total] || 0);
+    const orderSubtotal = Number(row[col.subtotal] || 0);
+    const orderShipping = Number(row[col.shipping] || 0);
+    const paymentName = String(row[col.payment] || '').trim() || 'Tidak diketahui';
+    const items = parseUMIKItems_(row[col.items]);
+
+    orderCount++;
+    totalRevenue += orderTotal;
+    menuRevenue += orderSubtotal;
+    shippingRevenue += orderShipping;
+
+    if (!payments[paymentName]) payments[paymentName] = { method: paymentName, orders: 0, total: 0 };
+    payments[paymentName].orders++;
+    payments[paymentName].total += orderTotal;
+
+    if (!daily[dateKey]) daily[dateKey] = { date: dateKey, orders: 0, items: 0, total: 0 };
+    daily[dateKey].orders++;
+    daily[dateKey].total += orderTotal;
+
+    items.forEach(item => {
+      const name = String(item.name || item.nama_produk || 'Menu tanpa nama').trim();
+      const qty = Number(item.qty || 0);
+      if (!Number.isFinite(qty) || qty <= 0) return;
+
+      const optionTotal = (Array.isArray(item.options) ? item.options : [])
+        .reduce((sum, option) => sum + Number(option.price || 0), 0);
+      const unitPrice = Number(item.basePrice || item.price || 0) + optionTotal;
+      const lineRevenue = unitPrice * qty;
+
+      if (!products[name]) products[name] = { name: name, qty: 0, revenue: 0 };
+      products[name].qty += qty;
+      products[name].revenue += lineRevenue;
+      totalItems += qty;
+      daily[dateKey].items += qty;
+    });
+  });
+
+  return {
+    startDate: startDate,
+    endDate: endDate,
+    orderCount: orderCount,
+    totalRevenue: totalRevenue,
+    menuRevenue: menuRevenue,
+    shippingRevenue: shippingRevenue,
+    totalItems: totalItems,
+    averageOrderValue: orderCount ? totalRevenue / orderCount : 0,
+    products: Object.keys(products).map(key => products[key]).sort((a, b) => b.qty - a.qty),
+    payments: Object.keys(payments).map(key => payments[key]).sort((a, b) => b.total - a.total),
+    daily: Object.keys(daily).sort().map(key => daily[key])
+  };
+}
+
+function parseUMIKItems_(raw) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    const parsed = JSON.parse(String(raw || '[]'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    return [];
+  }
+}
