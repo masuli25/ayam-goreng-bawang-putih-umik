@@ -1,0 +1,1468 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f4f5f7;color:#171717;font-family:Arial,sans-serif}
+    header{background:#171717;color:white;padding:20px}
+    header h2{margin:0;font-size:21px}
+    header p{margin:6px 0 0;color:#ccc;font-size:13px}
+    main{max-width:850px;margin:auto;padding:16px}
+    .card{background:white;border-radius:13px;padding:17px;margin-bottom:14px;box-shadow:0 2px 8px #0000000c}
+    h3{margin:0 0 14px;font-size:17px}
+    label{display:block;font-size:13px;font-weight:bold;margin:12px 0 6px}
+    input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;font-size:15px;background:white}
+    textarea{min-height:70px}
+    button{border:0;border-radius:8px;padding:12px 15px;font-weight:bold;font-size:14px;background:#171717;color:white;margin:5px 3px 5px 0}
+    button.gold{background:#d6a928;color:#171717}
+    button.red{background:#b42318}
+    button.green{background:#187a42}
+    .tabs{display:flex;gap:6px;overflow:auto;margin-bottom:14px}
+    .tabs button{white-space:nowrap;background:#ddd;color:#222}
+    .tabs button.active{background:#171717;color:white}
+    .item{border:1px solid #eee;padding:12px;border-radius:9px;margin:9px 0}
+    .item strong{display:block;margin-bottom:5px}
+    .muted{font-size:12px;color:#777}
+    .hidden{display:none!important}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #message{padding:10px;border-radius:8px;margin-bottom:12px;font-size:13px}
+    .price{font-size:20px;font-weight:bold;margin:8px 0}
+    .report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+    .report-stat{border:1px solid #e8e8e8;border-radius:10px;padding:12px;background:#fafafa}
+    .report-stat small{display:block;color:#777;font-size:11px;margin-bottom:6px}
+    .report-stat strong{font-size:18px;overflow-wrap:anywhere}
+    .report-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+    .report-table th,.report-table td{padding:9px 6px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+    .report-table th{background:#f7f7f7}
+    .report-scroll{overflow-x:auto}
+    .report-section{margin-top:18px}
+    @media(max-width:500px){.report-grid{grid-template-columns:1fr 1fr}.report-stat strong{font-size:15px}}
+    .status{display:inline-block;padding:5px 8px;background:#eee;border-radius:6px;font-size:11px;font-weight:bold}
+    .order-actions{display:flex;flex-wrap:wrap;gap:5px}
+    .order-actions button{flex:1}
+    hr{border:0;border-top:1px solid #eee;margin:17px 0}
+    @media(max-width:500px){.row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <h2>UMIK ADMIN PANEL</h2>
+  <p>Kelola website AYAM BAWANG UMIK</p>
+</header>
+
+<main>
+  <section id="login" class="card">
+    <h3>Login Admin</h3>
+    <label>PIN Admin</label>
+    <input id="pin" type="password" inputmode="numeric" placeholder="Masukkan PIN admin">
+    <button class="gold" onclick="loginAdmin()">MASUK</button>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div id="message" class="hidden"></div>
+
+    <div class="tabs">
+      <button class="active" onclick="showTab('produk',this)">Produk</button>
+      <button onclick="showTab('pesanan',this)">Pesanan</button>
+      <button onclick="showTab('laporan',this)">Laporan</button>
+      <button onclick="showTab('kategori',this)">Kategori</button>
+      <button onclick="showTab('pengaturan',this)">Tampilan & Toko</button>
+    </div>
+
+    <!-- PRODUK -->
+    <div id="tab-produk" class="card">
+      <h3>Daftar Produk</h3>
+      <button class="gold" onclick="newProduct()">+ Tambah Produk</button>
+      <div id="productList"></div>
+
+      <div id="productForm" class="hidden">
+        <hr>
+        <h3 id="productTitle">Tambah Produk</h3>
+        <label>ID Produk</label>
+        <input id="p_id" placeholder="Contoh: P005">
+        <label>Nama Produk</label>
+        <input id="p_nama">
+        <label>Kategori</label>
+        <select id="p_kategori"></select>
+        <label>Deskripsi</label>
+        <textarea id="p_deskripsi"></textarea>
+        <label>Harga (angka saja)</label>
+        <input id="p_harga" type="number" inputmode="numeric">
+        <label>URL Foto Produk</label>
+        <input id="p_foto" placeholder="https://...">
+
+        <div class="row">
+          <div>
+            <label>Tersedia</label>
+            <select id="p_tersedia">
+              <option>YA</option><option>TIDAK</option>
+            </select>
+          </div>
+          <div>
+            <label>Produk Unggulan</label>
+            <select id="p_unggulan">
+              <option>YA</option><option>TIDAK</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Urutan tampil</label>
+        <input id="p_urutan" type="number" value="1">
+        <button class="gold" onclick="saveProduct()">SIMPAN PRODUK</button>
+        <button onclick="closeProduct()">BATAL</button>
+      </div>
+    </div>
+
+    <!-- PESANAN -->
+    <div id="tab-pesanan" class="card hidden">
+      <h3>Pesanan Masuk</h3>
+      <p class="muted">Pesanan pelanggan dari website AYAM BAWANG UMIK.</p>
+      <button class="gold" onclick="loadOrders()">MUAT ULANG PESANAN</button>
+      <div id="orderList">
+        <p class="muted">Tekan muat ulang untuk melihat pesanan.</p>
+      </div>
+
+      <div id="orderDetail" class="hidden">
+        <hr>
+        <h3>Detail Pesanan</h3>
+        <div id="orderInfo"></div>
+
+        <label>Ongkos Kirim (Rp)</label>
+        <input id="shippingFee" type="number" min="0" value="0">
+
+        <div class="item">
+          <div class="muted">Subtotal Menu</div>
+          <strong id="orderSubtotal">Rp0</strong>
+          <div class="muted">Ongkos Kirim</div>
+          <strong id="orderShipping">Rp0</strong>
+          <hr>
+          <div class="muted">TOTAL PEMBAYARAN</div>
+          <div class="price" id="orderTotal">Rp0</div>
+        </div>
+
+        <button class="gold" onclick="saveShipping()">SIMPAN ONGKIR</button>
+        <div class="order-actions">
+          <button onclick="updateOrderStatus('DIPROSES')">PROSES</button>
+          <button class="green" onclick="updateOrderStatus('SELESAI')">SELESAI</button>
+        </div>
+        <button class="red" onclick="printReceipt()">CETAK STRUK 58 MM</button>
+      </div>
+    </div>
+
+    <!-- LAPORAN PENJUALAN -->
+    <div id="tab-laporan" class="card hidden">
+      <h3>Laporan Penjualan</h3>
+      <p class="muted">Hanya menghitung pesanan dengan status SELESAI, berdasarkan tanggal dan jam saat pesanan diselesaikan.</p>
+      <label>Periode laporan</label>
+      <select id="reportPeriod" onchange="handleReportPeriodChange()">
+        <option value="today">Hari ini</option>
+        <option value="last3">3 hari terakhir</option>
+        <option value="last7">7 hari terakhir</option>
+        <option value="month">Bulan ini</option>
+        <option value="date">Tanggal tertentu</option>
+        <option value="customMonth">Pilih bulan</option>
+      </select>
+      <div id="reportDateWrap" class="hidden">
+        <label>Pilih tanggal</label>
+        <input id="reportDate" type="date">
+      </div>
+      <div id="reportMonthWrap" class="hidden">
+        <label>Pilih bulan</label>
+        <input id="reportMonth" type="month">
+      </div>
+      <button class="gold" onclick="loadSalesReport()">TAMPILKAN LAPORAN</button>
+      <div id="reportRange" class="muted" style="margin-top:10px"></div>
+      <div id="reportLoading" class="muted" style="margin-top:12px">Pilih periode lalu tampilkan laporan.</div>
+      <div id="reportResults" class="hidden">
+        <div class="report-grid">
+          <div class="report-stat"><small>UANG DITERIMA (TOTAL)</small><strong id="reportRevenue">Rp0</strong></div>
+          <div class="report-stat"><small>SUBTOTAL MENU</small><strong id="reportMenuRevenue">Rp0</strong></div>
+          <div class="report-stat"><small>PESANAN SELESAI</small><strong id="reportOrders">0</strong></div>
+          <div class="report-stat"><small>MENU TERJUAL</small><strong id="reportItems">0</strong></div>
+          <div class="report-stat"><small>ONGKOS KIRIM</small><strong id="reportShipping">Rp0</strong></div>
+          <div class="report-stat"><small>RATA-RATA PESANAN</small><strong id="reportAverage">Rp0</strong></div>
+        </div>
+        <div class="report-section">
+          <h3>Penjualan per Menu</h3>
+          <div id="reportProducts" class="report-scroll"></div>
+        </div>
+        <div class="report-section">
+          <h3>Pembayaran</h3>
+          <div id="reportPayments" class="report-scroll"></div>
+        </div>
+        <div class="report-section">
+          <h3>Rekap Harian</h3>
+          <div id="reportDaily" class="report-scroll"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KATEGORI -->
+    <div id="tab-kategori" class="card hidden">
+      <h3>Kategori Menu</h3>
+      <div id="categoryList"></div>
+      <hr>
+      <h3>Tambah / Ubah Kategori</h3>
+      <label>ID Kategori</label>
+      <input id="k_id" placeholder="Contoh: KAT005">
+      <label>Nama Kategori</label>
+      <input id="k_nama">
+      <label>Status</label>
+      <select id="k_aktif"><option>YA</option><option>TIDAK</option></select>
+      <label>Urutan</label>
+      <input id="k_urutan" type="number" value="1">
+      <button class="gold" onclick="saveCategory()">SIMPAN KATEGORI</button>
+    </div>
+
+    <!-- PENGATURAN -->
+    <div id="tab-pengaturan" class="card hidden">
+      <h3>Tampilan & Informasi Toko</h3>
+      <p class="muted">Ubah logo, banner, warna, tulisan, dan informasi toko.</p>
+      <div id="settingList"></div>
+      <button class="gold" onclick="saveSettings()">SIMPAN PENGATURAN</button>
+
+      <hr>
+      <h3>Pengaturan Struk</h3>
+      <p class="muted">Pengaturan struk tersimpan permanen di Google Sheets dan digunakan saat mencetak.</p>
+
+      <label>Judul Struk</label>
+      <input id="receiptTitle" value="AYAM BAWANG UMIK">
+
+      <label>Teks Header Tambahan</label>
+      <input id="receiptHeader" placeholder="Contoh: Terima kasih sudah memesan">
+
+      <label>Pesan Footer</label>
+      <input id="receiptFooter" value="TERIMA KASIH SUDAH MEMESAN">
+
+      <label>Ukuran Huruf</label>
+      <select id="receiptFont">
+        <option value="small">Kecil</option>
+        <option value="normal" selected>Normal</option>
+        <option value="large">Besar</option>
+      </select>
+
+      <button class="gold" onclick="saveReceiptSettings()">SIMPAN PENGATURAN STRUK</button>
+    </div>
+
+    <button class="red" onclick="logout()">KELUAR ADMIN</button>
+  </section>
+</main>
+
+<script>
+let PIN = '';
+let DATA = {};
+let ORDERS = [];
+let SELECTED_ORDER = null;
+let ORDER_PAGE = 1;
+const ORDER_PAGE_SIZE = 5;
+let SALES_REPORT = null;
+
+function message(text,error=false){
+  const el=document.getElementById('message');
+  el.textContent=text;
+  el.style.background=error?'#ffe5e5':'#e5f6e9';
+  el.style.color=error?'#a00':'#176b32';
+  el.classList.remove('hidden');
+  window.scrollTo(0,0);
+}
+
+function money(value){
+  return 'Rp'+Number(value||0).toLocaleString('id-ID');
+}
+
+/* LOGIN */
+
+function loginAdmin(){
+
+  PIN = document.getElementById('pin').value;
+
+  if(!PIN){
+    alert('Masukkan PIN terlebih dahulu.');
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler(function(data){
+
+      if(!data){
+        alert('Data Admin tidak berhasil diterima.');
+        return;
+      }
+
+      DATA = data;
+
+      document.getElementById('login').classList.add('hidden');
+      document.getElementById('dashboard').classList.remove('hidden');
+
+      renderAll();
+      loadReceiptSettings();
+
+      message('Berhasil masuk ke dashboard.');
+
+    })
+    .withFailureHandler(function(err){
+      alert(err.message || 'PIN salah atau terjadi kesalahan.');
+    })
+    .adminGetData(PIN);
+
+}
+
+
+function renderAll(){
+  renderProducts();
+  renderCategories();
+  renderSettings();
+}
+
+function showTab(name,button){
+  ['produk','pesanan','laporan','kategori','pengaturan'].forEach(x=>
+    document.getElementById('tab-'+x).classList.add('hidden'));
+
+  document.getElementById('tab-'+name).classList.remove('hidden');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));
+  button.classList.add('active');
+
+  if(name==='pesanan') loadOrders();
+  if(name==='laporan') { handleReportPeriodChange(); loadSalesReport(); }
+}
+
+/* PRODUK */
+function renderProducts(){
+  const list=document.getElementById('productList');
+  list.innerHTML='';
+
+  (DATA.produk||[]).forEach(p=>{
+    const div=document.createElement('div');
+    div.className='item';
+
+    const name=document.createElement('strong');
+    name.textContent=p.nama_produk||'Tanpa nama';
+
+    const detail=document.createElement('div');
+    detail.className='muted';
+    detail.textContent=money(p.harga)+' • '+(p.tersedia||'');
+
+    const edit=document.createElement('button');
+    edit.textContent='EDIT';
+    edit.onclick=()=>editProduct(p);
+
+    div.append(name,detail,edit);
+    list.appendChild(div);
+  });
+}
+
+function renderCategories(){
+  const list=document.getElementById('categoryList');
+  const select=document.getElementById('p_kategori');
+  list.innerHTML='';
+  select.innerHTML='';
+
+  (DATA.kategori||[]).forEach(k=>{
+    const option=document.createElement('option');
+    option.value=k.kategori_id;
+    option.textContent=k.nama_kategori;
+    select.appendChild(option);
+
+    const div=document.createElement('div');
+    div.className='item';
+
+    const name=document.createElement('strong');
+    name.textContent=k.nama_kategori;
+
+    const detail=document.createElement('div');
+    detail.className='muted';
+    detail.textContent=k.kategori_id+' • '+k.aktif;
+
+    const edit=document.createElement('button');
+    edit.textContent='EDIT';
+    edit.onclick=()=>{
+      document.getElementById('k_id').value=k.kategori_id||'';
+      document.getElementById('k_nama').value=k.nama_kategori||'';
+      document.getElementById('k_aktif').value=k.aktif||'YA';
+      document.getElementById('k_urutan').value=k.urutan||1;
+    };
+
+    div.append(name,detail,edit);
+    list.appendChild(div);
+  });
+}
+
+function newProduct(){
+  document.getElementById('productForm').classList.remove('hidden');
+  document.getElementById('productTitle').textContent='Tambah Produk';
+
+  ['p_id','p_nama','p_deskripsi','p_harga','p_foto'].forEach(id=>
+    document.getElementById(id).value='');
+
+  document.getElementById('p_tersedia').value='YA';
+  document.getElementById('p_unggulan').value='TIDAK';
+  document.getElementById('p_urutan').value=(DATA.produk||[]).length+1;
+}
+
+function editProduct(p){
+  document.getElementById('productForm').classList.remove('hidden');
+  document.getElementById('productTitle').textContent='Edit Produk';
+  document.getElementById('p_id').value=p.id||'';
+  document.getElementById('p_nama').value=p.nama_produk||'';
+  document.getElementById('p_kategori').value=p.kategori_id||'';
+  document.getElementById('p_deskripsi').value=p.deskripsi||'';
+  document.getElementById('p_harga').value=p.harga||0;
+  document.getElementById('p_foto').value=p.foto_url||'';
+  document.getElementById('p_tersedia').value=p.tersedia||'YA';
+  document.getElementById('p_unggulan').value=p.unggulan||'TIDAK';
+  document.getElementById('p_urutan').value=p.urutan||1;
+  window.scrollTo(0,document.body.scrollHeight);
+}
+
+function closeProduct(){
+  document.getElementById('productForm').classList.add('hidden');
+}
+
+function saveProduct(){
+  const data={
+    id:document.getElementById('p_id').value.trim(),
+    nama_produk:document.getElementById('p_nama').value.trim(),
+    kategori_id:document.getElementById('p_kategori').value,
+    deskripsi:document.getElementById('p_deskripsi').value,
+    harga:Number(document.getElementById('p_harga').value||0),
+    foto_url:document.getElementById('p_foto').value.trim(),
+    tersedia:document.getElementById('p_tersedia').value,
+    unggulan:document.getElementById('p_unggulan').value,
+    urutan:Number(document.getElementById('p_urutan').value||1)
+  };
+
+  if(!data.id||!data.nama_produk){
+    alert('ID dan nama produk wajib diisi.');
+    return;
+  }
+
+  google.script.run.withSuccessHandler(()=>{
+    message('Produk berhasil disimpan.');
+    closeProduct();
+    refreshData();
+  }).withFailureHandler(err=>alert(err.message))
+    .adminSaveProduct(PIN,data);
+}
+
+function saveCategory(){
+  const data={
+    kategori_id:document.getElementById('k_id').value.trim(),
+    nama_kategori:document.getElementById('k_nama').value.trim(),
+    aktif:document.getElementById('k_aktif').value,
+    urutan:Number(document.getElementById('k_urutan').value||1)
+  };
+
+  if(!data.kategori_id||!data.nama_kategori){
+    alert('ID dan nama kategori wajib diisi.');
+    return;
+  }
+
+  google.script.run.withSuccessHandler(()=>{
+    message('Kategori berhasil disimpan.');
+    refreshData();
+  }).withFailureHandler(err=>alert(err.message))
+    .adminSaveCategory(PIN,data);
+}
+
+/* PENGATURAN TOKO */
+function renderSettings(){
+  const list=document.getElementById('settingList');
+  list.innerHTML='';
+
+  (DATA.pengaturan||[]).forEach((s,i)=>{
+    const wrap=document.createElement('div');
+    const label=document.createElement('label');
+    label.textContent=(s.kunci||'Pengaturan')+' — '+(s.keterangan||'');
+
+    const input=document.createElement('input');
+    input.value=s.nilai||'';
+    input.dataset.index=i;
+    input.dataset.key=s.kunci;
+
+    if((s.kunci||'').toLowerCase().includes('warna')){
+      input.type='color';
+    }else{
+      input.type='text';
+    }
+
+    wrap.append(label,input);
+    list.appendChild(wrap);
+  });
+}
+
+function saveSettings(){
+  const inputs=document.querySelectorAll('#settingList input');
+  let pending=inputs.length;
+
+  if(!pending){
+    message('Tidak ada pengaturan untuk disimpan.');
+    return;
+  }
+
+  let failed=false;
+
+  inputs.forEach(input=>{
+    const data={
+      kunci:input.dataset.key,
+      nilai:input.value
+    };
+
+    google.script.run.withSuccessHandler(()=>{
+      pending--;
+      if(pending===0&&!failed){
+        message('Semua pengaturan berhasil disimpan.');
+        refreshData();
+      }
+    }).withFailureHandler(err=>{
+      failed=true;
+      alert(err.message);
+    }).adminSaveSetting(PIN,data);
+  });
+}
+
+function refreshData(){
+  google.script.run.withSuccessHandler(data=>{
+    DATA=data;
+    renderAll();
+  }).withFailureHandler(err=>alert(err.message))
+    .adminGetData(PIN);
+}
+
+/* PESANAN */
+function loadOrders(){
+  const list = document.getElementById('orderList');
+  list.textContent = 'Memuat pesanan...';
+
+  google.script.run
+    .withSuccessHandler(data => {
+      ORDERS = Array.isArray(data) ? data : [];
+      renderOrders();
+
+      if (ORDERS.length > 0) {
+        message('Berhasil memuat ' + ORDERS.length + ' pesanan.');
+      }
+    })
+    .withFailureHandler(err => {
+      list.textContent =
+        'Gagal memuat pesanan: ' +
+        (err.message || String(err));
+    })
+    .adminGetOrdersForPage(PIN);
+}
+
+
+
+
+function renderOrders(){
+  const list = document.getElementById('orderList');
+
+  if (!Array.isArray(ORDERS)) {
+    list.textContent = 'Data pesanan tidak valid.';
+    return;
+  }
+
+  list.innerHTML = '';
+
+  if (ORDERS.length === 0) {
+    ORDER_PAGE = 1;
+    list.textContent = 'Belum ada pesanan masuk.';
+    return;
+  }
+
+  const totalPages = Math.ceil(ORDERS.length / ORDER_PAGE_SIZE);
+
+  if (ORDER_PAGE > totalPages) ORDER_PAGE = totalPages;
+  if (ORDER_PAGE < 1) ORDER_PAGE = 1;
+
+  const start = (ORDER_PAGE - 1) * ORDER_PAGE_SIZE;
+  const end = start + ORDER_PAGE_SIZE;
+  const pageOrders = ORDERS.slice(start, end);
+
+  const info = document.createElement('div');
+  info.className = 'muted';
+  info.style.marginBottom = '12px';
+  info.textContent =
+    'Menampilkan ' + (start + 1) + '–' +
+    Math.min(end, ORDERS.length) +
+    ' dari ' + ORDERS.length + ' pesanan';
+
+  list.appendChild(info);
+
+  pageOrders.forEach(order => {
+    const div = document.createElement('div');
+    div.className = 'item';
+
+    const title = document.createElement('strong');
+    title.textContent =
+      (order.order_id || 'Tanpa ID') +
+      ' • ' +
+      (order.customer || 'Tanpa nama');
+
+    const detail = document.createElement('div');
+    detail.className = 'muted';
+    detail.textContent =
+      (order.created_at || '') +
+      ' • ' +
+      money(Number(order.total || 0));
+
+    const status = document.createElement('span');
+    status.className = 'status';
+    status.textContent = order.status || 'BARU';
+
+    const actions = document.createElement('div');
+    actions.style.display = 'flex';
+    actions.style.gap = '8px';
+    actions.style.marginTop = '10px';
+    actions.style.flexWrap = 'wrap';
+
+    const buttonDetail = document.createElement('button');
+    buttonDetail.className = 'gold';
+    buttonDetail.textContent = 'LIHAT DETAIL';
+    buttonDetail.onclick = () => openOrder(order.order_id);
+
+    const buttonDelete = document.createElement('button');
+    buttonDelete.textContent = 'HAPUS';
+    buttonDelete.style.background = '#b42318';
+    buttonDelete.style.color = '#ffffff';
+    buttonDelete.style.border = 'none';
+    buttonDelete.onclick = () => deleteOrder(order.order_id);
+
+    actions.append(buttonDetail, buttonDelete);
+    div.append(title, detail, status, actions);
+    list.appendChild(div);
+  });
+
+  // Navigasi halaman
+  if (totalPages > 1) {
+    const nav = document.createElement('div');
+    nav.style.display = 'flex';
+    nav.style.gap = '6px';
+    nav.style.flexWrap = 'wrap';
+    nav.style.justifyContent = 'center';
+    nav.style.alignItems = 'center';
+    nav.style.marginTop = '18px';
+
+    function addPageButton(label, page, active, disabled){
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      btn.disabled = disabled;
+      btn.style.padding = '8px 12px';
+      btn.style.borderRadius = '6px';
+      btn.style.border = '1px solid #0066ff';
+      btn.style.background = active ? '#0066ff' : '#ffffff';
+      btn.style.color = active ? '#ffffff' : '#0066ff';
+      btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+
+      btn.onclick = () => {
+        ORDER_PAGE = page;
+        renderOrders();
+      };
+
+      nav.appendChild(btn);
+    }
+
+    addPageButton('‹', ORDER_PAGE - 1, false, ORDER_PAGE === 1);
+
+    for (let i = 1; i <= totalPages; i++) {
+      addPageButton(
+        String(i),
+        i,
+        i === ORDER_PAGE,
+        false
+      );
+    }
+
+    addPageButton(
+      '›',
+      ORDER_PAGE + 1,
+      false,
+      ORDER_PAGE === totalPages
+    );
+
+    list.appendChild(nav);
+  }
+}
+
+function deleteOrder(orderId){
+
+  if (!confirm(
+    'Yakin ingin menghapus pesanan ' +
+    orderId +
+    '?\n\nData yang dihapus tidak dapat dikembalikan.'
+  )) {
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler(result => {
+
+      if (!result || !result.success) {
+        alert('Pesanan gagal dihapus.');
+        return;
+      }
+
+      if (
+        SELECTED_ORDER &&
+        SELECTED_ORDER.order_id === orderId
+      ) {
+        SELECTED_ORDER = null;
+        document.getElementById('orderDetail')
+          .classList.add('hidden');
+      }
+
+      message('Pesanan berhasil dihapus.');
+
+      loadOrders();
+    })
+    .withFailureHandler(err => {
+      alert('Gagal menghapus pesanan: ' +
+        (err.message || String(err)));
+    })
+    .adminDeleteOrder(PIN, orderId);
+}
+
+
+function openOrder(id){
+  const order=ORDERS.find(x=>x.order_id===id);
+  if(!order)return;
+
+  SELECTED_ORDER=order;
+
+  const info=document.getElementById('orderInfo');
+  info.innerHTML='';
+
+  const fields=[
+    ['Nomor Pesanan',order.order_id],
+    ['Nama Pemesan',order.customer],
+    ['Nomor HP',order.phone],
+    ['Metode Pesanan',order.service],
+    ['Jam Pesanan',order.order_time],
+    ['Alamat',order.address],
+    ['Pembayaran',order.payment],
+    ['Catatan',order.notes]
+  ];
+
+  fields.forEach(([label,value])=>{
+    const div=document.createElement('div');
+    div.className='item';
+
+    const strong=document.createElement('strong');
+    strong.textContent=label;
+
+    const text=document.createElement('div');
+    text.textContent=value||'-';
+
+    div.append(strong,text);
+    info.appendChild(div);
+  });
+
+  const heading=document.createElement('h3');
+  heading.textContent='Daftar Menu';
+  info.appendChild(heading);
+
+  (order.items||[]).forEach(item=>{
+    const div=document.createElement('div');
+    div.className='item';
+
+    const name=document.createElement('strong');
+    name.textContent=
+      (item.personName?item.personName+' — ':'')+item.name;
+
+    const options=document.createElement('div');
+    options.className='muted';
+    options.textContent=(item.options||[])
+      .map(x=>x.group+': '+x.name)
+      .join(' • ');
+
+    const unitPrice=Number(item.basePrice||0)+
+      (item.options||[]).reduce((sum,x)=>
+        sum+Number(x.price||0),0);
+
+    const qty=document.createElement('div');
+    qty.textContent='Jumlah: '+item.qty+
+      ' • Harga: '+money(unitPrice*Number(item.qty||0));
+
+    div.append(name,options,qty);
+    info.appendChild(div);
+  });
+
+  document.getElementById('shippingFee').value=
+    Number(order.shipping_fee||0);
+
+  document.getElementById('orderSubtotal').textContent=
+    money(order.subtotal);
+
+  updateTotalPreview();
+
+  document.getElementById('orderDetail').classList.remove('hidden');
+  document.getElementById('orderDetail').scrollIntoView({
+    behavior:'smooth'
+  });
+}
+
+function updateTotalPreview(){
+  if(!SELECTED_ORDER)return;
+
+  const fee=Number(document.getElementById('shippingFee').value||0);
+  const subtotal=Number(SELECTED_ORDER.subtotal||0);
+
+  document.getElementById('orderShipping').textContent=money(fee);
+  document.getElementById('orderTotal').textContent=
+    money(subtotal+fee);
+}
+
+document.addEventListener('input',function(e){
+  if(e.target&&e.target.id==='shippingFee'){
+    updateTotalPreview();
+  }
+});
+
+function saveShipping(){
+  if(!SELECTED_ORDER)return;
+
+  const fee=Number(document.getElementById('shippingFee').value||0);
+
+  if(fee<0||!Number.isFinite(fee)){
+    alert('Ongkir tidak valid.');
+    return;
+  }
+
+  google.script.run
+    .withSuccessHandler(result=>{
+      SELECTED_ORDER.shipping_fee=result.shipping_fee;
+      SELECTED_ORDER.total=result.total;
+
+      document.getElementById('orderSubtotal').textContent=
+        money(result.subtotal);
+      document.getElementById('orderShipping').textContent=
+        money(result.shipping_fee);
+      document.getElementById('orderTotal').textContent=
+        money(result.total);
+
+      message('Ongkir berhasil disimpan.');
+      loadOrders();
+    })
+    .withFailureHandler(err=>alert(err.message))
+    .adminUpdateShipping(PIN,SELECTED_ORDER.order_id,fee);
+}
+
+function updateOrderStatus(status){
+  if(!SELECTED_ORDER)return;
+
+  google.script.run
+    .withSuccessHandler(result=>{
+      SELECTED_ORDER.status=status;
+      message('Status pesanan diperbarui.');
+      loadOrders();
+    })
+    .withFailureHandler(err=>alert(err.message))
+    .adminUpdateOrderStatus(PIN,SELECTED_ORDER.order_id,status);
+}
+
+/* CETAK STRUK */
+
+function loadReceiptSettings(){
+  google.script.run
+    .withSuccessHandler(data => {
+      data = data || {};
+
+      document.getElementById('receiptTitle').value =
+        data.receiptTitle || 'AYAM GORENG BAWANG PUTIH UMIK';
+
+      document.getElementById('receiptHeader').value =
+        data.receiptHeader || '';
+
+      document.getElementById('receiptFooter').value =
+        data.receiptFooter || 'TERIMA KASIH SUDAH MEMESAN';
+
+      document.getElementById('receiptFont').value =
+        data.receiptFont || 'normal';
+    })
+    .withFailureHandler(err => {
+      message('Gagal memuat pengaturan struk: ' + err.message, true);
+    })
+    .adminGetReceiptSettings(PIN);
+}
+
+function saveReceiptSettings(){
+  const settings = {
+    receiptTitle: document.getElementById('receiptTitle').value.trim(),
+    receiptHeader: document.getElementById('receiptHeader').value.trim(),
+    receiptFooter: document.getElementById('receiptFooter').value.trim(),
+    receiptFont: document.getElementById('receiptFont').value
+  };
+
+  google.script.run
+    .withSuccessHandler(() => {
+      message('Pengaturan struk berhasil disimpan permanen.');
+    })
+    .withFailureHandler(err => {
+      message('Gagal menyimpan: ' + err.message, true);
+    })
+    .adminSaveReceiptSettings(PIN, settings);
+}
+
+
+function escapeHTML(value){
+  return String(value??'').replace(/[&<>"']/g,char=>({
+    '&':'&amp;',
+    '<':'&lt;',
+    '>':'&gt;',
+    '"':'&quot;',
+    "'":'&#39;'
+  }[char]));
+}
+
+
+
+
+
+
+
+function printReceipt(){
+  if(!SELECTED_ORDER){
+    alert('Pilih pesanan terlebih dahulu.');
+    return;
+  }
+
+  // Ambil pengaturan TERBARU dari Google Sheets setiap kali akan mencetak.
+  message('MEMUAT PENGATURAN STRUK...');
+
+  google.script.run
+    .withSuccessHandler(function(settings){
+
+    renderReceipt(SELECTED_ORDER, settings || {});
+})
+    .withFailureHandler(function(err){
+      message(
+        'Gagal memuat pengaturan struk: ' +
+        (err.message || String(err)),
+        true
+      );
+    })
+    .adminGetReceiptSettings(PIN);
+}
+
+function renderReceipt(order, settings){
+  settings = settings || {};
+
+  // Nama properti harus sama dengan data dari adminGetReceiptSettings().
+  var title = settings.receiptTitle == null
+    ? 'AYAM GORENG BAWANG PUTIH UMIK'
+    : String(settings.receiptTitle);
+
+  var header = settings.receiptHeader == null
+    ? ''
+    : String(settings.receiptHeader);
+
+  var footer = settings.receiptFooter == null
+    ? 'TERIMA KASIH SUDAH MEMESAN'
+    : String(settings.receiptFooter);
+
+  var font = settings.receiptFont || 'normal';
+  var fontSize = font === 'large' ? 20 :
+                 font === 'small' ? 18 : 16;
+
+  var titleSize = Math.round(fontSize * 1.5);
+  var sectionSize = Math.round(fontSize * 1.15);
+  var totalSize = Math.round(fontSize * 1.5);
+
+  // CANVAS
+  var canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 8000;
+
+  var ctx = canvas.getContext('2d');
+
+  if(!ctx){
+    alert('Gagal membuat gambar struk.');
+    return;
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#000000';
+  ctx.textBaseline = 'top';
+
+  var y = 12;
+  var left = 16;
+  var right = 368;
+  var maxWidth = right - left;
+
+  function setFont(size, bold){
+    ctx.font = (bold ? 'bold ' : '') + size + 'px Arial';
+  }
+
+  // MENULIS TEKS DAN MEMBUNGKUS BARIS
+  function addText(text, size, bold, align, gap){
+    text = String(text == null ? '' : text);
+    size = size || fontSize;
+
+    setFont(size, bold);
+
+    var words = text.split(/\s+/);
+    var lines = [];
+    var current = '';
+
+    words.forEach(function(word){
+      var test = current ? current + ' ' + word : word;
+
+      if(ctx.measureText(test).width > maxWidth && current){
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    });
+
+    if(current) lines.push(current);
+
+    lines.forEach(function(line){
+      setFont(size, bold);
+
+      if(align === 'center'){
+        ctx.textAlign = 'center';
+        ctx.fillText(line, 192, y);
+      } else if(align === 'right'){
+        ctx.textAlign = 'right';
+        ctx.fillText(line, right, y);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.fillText(line, left, y);
+      }
+
+      y += size + 4;
+    });
+
+    y += gap || 0;
+  }
+
+  // GARIS PEMISAH
+  function divider(){
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(left, y + 2, maxWidth, 1);
+    y += 12;
+  }
+
+  // BARIS KETERANGAN DAN NILAI
+  function pair(label, value, bold, size){
+    size = size || fontSize;
+
+    var labelText = String(label == null ? '' : label);
+    var valueText = String(value == null ? '' : value);
+
+    setFont(size, bold);
+
+    var labelWidth = 145;
+    var valueWidth = maxWidth - labelWidth;
+
+    ctx.textAlign = 'left';
+    ctx.fillText(labelText, left, y);
+
+    var words = valueText.split(/\s+/);
+    var lines = [];
+    var current = '';
+
+    words.forEach(function(word){
+      var test = current ? current + ' ' + word : word;
+
+      if(ctx.measureText(test).width > valueWidth && current){
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    });
+
+    if(current) lines.push(current);
+
+    if(lines.length){
+      lines.forEach(function(line, index){
+        setFont(size, bold);
+
+        if(index === 0){
+          ctx.textAlign = 'right';
+          ctx.fillText(line, right, y);
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillText(line, left + 12, y);
+        }
+
+        y += size + 4;
+      });
+    } else {
+      y += size + 4;
+    }
+  }
+
+  message('SEDANG MEMBUAT GAMBAR STRUK...');
+
+  // KEPALA STRUK
+  addText(title, titleSize, true, 'center', 2);
+
+  if(header){
+    addText(header, fontSize, false, 'center', 2);
+  }
+
+  divider();
+
+  // INFORMASI PESANAN
+  addText('STRUK PESANAN', sectionSize, true);
+
+  var rawOrderId = String(
+  order.id || order.order_id || order.orderId || ''
+  );
+
+  var shortOrderId = rawOrderId
+  ? rawOrderId.split('-').pop()
+  : '-';
+
+pair('ORDER', '#' + shortOrderId);
+  pair('Tanggal', order.created_at || '');
+
+  divider();
+
+  // DATA PELANGGAN
+  addText('PELANGGAN', sectionSize, true);
+
+  addText(
+    order.customer || '',
+    fontSize + 1,
+    true
+  );
+
+  if(order.service){
+    addText('Layanan: ' + order.service, fontSize);
+  }
+
+  if(order.address){
+    addText('Alamat: ' + order.address, fontSize);
+  }
+
+  if(order.notes){
+    addText('Catatan: ' + order.notes, fontSize);
+  }
+
+  divider();
+
+  // DAFTAR PESANAN
+  addText('DAFTAR PESANAN', sectionSize, true);
+
+  (order.items || []).forEach(function(item){
+
+    var unitPrice = Number(item.basePrice || 0);
+
+    (item.options || []).forEach(function(option){
+      unitPrice += Number(option.price || 0);
+    });
+
+    var qty = Number(item.qty || 0);
+
+    // NAMA PENERIMA + NAMA MENU
+    var itemTitle = item.personName
+      ? item.personName + ': ' + (item.name || '')
+      : (item.name || '');
+
+    // KOTAK JUMLAH DAN NAMA MENU DALAM SATU BARIS
+    var boxText = qty + 'x';
+    var boxPaddingX = 6;
+    var boxPaddingY = 4;
+    var boxHeight = fontSize + (boxPaddingY * 2);
+    var boxWidth;
+
+    setFont(fontSize, true);
+    boxWidth = ctx.measureText(boxText).width + (boxPaddingX * 2);
+
+    // GAMBAR KOTAK
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(
+      left,
+      y,
+      boxWidth,
+      boxHeight
+    );
+
+    // TULIS JUMLAH DI DALAM KOTAK
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    setFont(fontSize, true);
+
+    ctx.fillText(
+      boxText,
+      left + boxWidth / 2,
+      y + boxHeight / 2
+    );
+
+    // NAMA MENU DI SEBELAH KANAN KOTAK
+    var textX = left + boxWidth + 8;
+    var textMaxWidth = right - textX;
+
+    setFont(fontSize + 1, true);
+
+    var words = itemTitle.split(/\s+/);
+    var lines = [];
+    var current = '';
+
+    words.forEach(function(word){
+      var test = current ? current + ' ' + word : word;
+
+      if(ctx.measureText(test).width > textMaxWidth && current){
+        lines.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    });
+
+    if(current) lines.push(current);
+
+    var textY = y;
+    var textLineHeight = fontSize + 5;
+
+    lines.forEach(function(line){
+      setFont(fontSize + 1, true);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(line, textX, textY);
+      textY += textLineHeight;
+    });
+
+    // POSISI BERIKUTNYA MENGIKUTI BAGIAN YANG LEBIH TINGGI
+    y += Math.max(boxHeight, lines.length * textLineHeight) + 5;
+
+    // PILIHAN SAMBAL DAN TAMBAHAN
+    (item.options || []).forEach(function(option){
+      addText(
+        (option.group || '') + ': ' + (option.name || ''),
+        fontSize,
+        false
+      );
+    });
+
+    // HARGA MENU
+    pair(
+      'Harga',
+      money(unitPrice * qty),
+      false
+    );
+
+    // JARAK ANTAR PESANAN
+    y += 12;
+  });
+
+  divider();
+
+  // RINCIAN PEMBAYARAN
+  pair('Subtotal', money(order.subtotal));
+  pair('Ongkos Kirim', money(order.shipping_fee));
+
+  y += 5;
+  divider();
+
+  // TOTAL
+  pair(
+    'TOTAL',
+    money(order.total),
+    true,
+    totalSize
+  );
+
+  y += 10;
+  divider();
+
+  // FOOTER
+  addText(footer, fontSize, true, 'center', 3);
+
+  addText(
+    'AYAM GORENG BAWANG PUTIH UMIK',
+    fontSize,
+    true,
+    'center',
+    3
+  );
+
+  // GAMBAR FINAL + RUANG POTONG 2 CM
+  var finalCanvas = document.createElement('canvas');
+
+  finalCanvas.width = 384;
+  finalCanvas.height = Math.ceil(y + 96);
+
+  var finalCtx = finalCanvas.getContext('2d');
+
+  finalCtx.fillStyle = '#ffffff';
+  finalCtx.fillRect(
+    0,
+    0,
+    finalCanvas.width,
+    finalCanvas.height
+  );
+
+  finalCtx.drawImage(canvas, 0, 0);
+
+  try {
+    var dataUrl = finalCanvas.toDataURL('image/png');
+
+    if(!dataUrl || dataUrl.length < 1000){
+      alert('Gambar struk kosong atau gagal dibuat.');
+      return;
+    }
+
+    message(
+      'MENGIRIM STRUK (' +
+      Math.round(dataUrl.length * 0.75 / 1024) +
+      ' KB)...'
+    );
+
+    // KIRIM KE PRINTLET
+    if(window.top && window.top !== window){
+
+      window.top.postMessage({
+        type: 'UMIK_PRINT_RECEIPT',
+        data_img: dataUrl,
+        fit: false
+      }, '*');
+
+      message('STRUK BERHASIL DIKIRIM KE PRINTLET.');
+
+    } else if(window.ReactNativeWebView){
+
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        data_img: dataUrl,
+        fit: false
+      }));
+
+      message('STRUK BERHASIL DIKIRIM KE PRINTLET.');
+
+    } else {
+      alert('Printlet tidak terhubung.');
+    }
+
+  } catch(error){
+    alert('GAGAL MEMBUAT STRUK: ' + error.message);
+  }
+}
+
+
+/* LAPORAN PENJUALAN */
+function localDateString(date){
+  const y=date.getFullYear();
+  const m=String(date.getMonth()+1).padStart(2,'0');
+  const d=String(date.getDate()).padStart(2,'0');
+  return y+'-'+m+'-'+d;
+}
+
+function handleReportPeriodChange(){
+  const period=document.getElementById('reportPeriod').value;
+  document.getElementById('reportDateWrap').classList.toggle('hidden',period!=='date');
+  document.getElementById('reportMonthWrap').classList.toggle('hidden',period!=='customMonth');
+}
+
+function getReportDateRange(){
+  const period=document.getElementById('reportPeriod').value;
+  const today=new Date();
+  const todayText=localDateString(today);
+  if(period==='today') return {startDate:todayText,endDate:todayText};
+  if(period==='last3'||period==='last7'){
+    const start=new Date(today.getFullYear(),today.getMonth(),today.getDate()-(period==='last3'?2:6));
+    return {startDate:localDateString(start),endDate:todayText};
+  }
+  if(period==='month'){
+    const start=new Date(today.getFullYear(),today.getMonth(),1);
+    return {startDate:localDateString(start),endDate:todayText};
+  }
+  if(period==='date'){
+    const chosen=document.getElementById('reportDate').value;
+    if(!chosen) throw new Error('Pilih tanggal laporan terlebih dahulu.');
+    return {startDate:chosen,endDate:chosen};
+  }
+  if(period==='customMonth'){
+    const chosen=document.getElementById('reportMonth').value;
+    if(!chosen) throw new Error('Pilih bulan laporan terlebih dahulu.');
+    const parts=chosen.split('-');
+    const last=new Date(Number(parts[0]),Number(parts[1]),0);
+    return {startDate:chosen+'-01',endDate:localDateString(last)};
+  }
+  return {startDate:todayText,endDate:todayText};
+}
+
+function reportTable(headers,rows){
+  if(!rows||!rows.length) return '<p class="muted">Belum ada data pada periode ini.</p>';
+  let html='<table class="report-table"><thead><tr>';
+  headers.forEach(h=>html+='<th>'+escapeHTML(h)+'</th>');
+  html+='</tr></thead><tbody>';
+  rows.forEach(row=>{
+    html+='<tr>';
+    row.forEach(cell=>html+='<td>'+escapeHTML(cell==null?'':String(cell))+'</td>');
+    html+='</tr>';
+  });
+  return html+'</tbody></table>';
+}
+
+function loadSalesReport(){
+  if(!PIN) return;
+  let range;
+  try{ range=getReportDateRange(); }
+  catch(err){ alert(err.message); return; }
+
+  document.getElementById('reportLoading').textContent='Memuat laporan...';
+  document.getElementById('reportResults').classList.add('hidden');
+  document.getElementById('reportRange').textContent='Periode: '+range.startDate+' sampai '+range.endDate;
+
+  google.script.run
+    .withSuccessHandler(data=>{
+      SALES_REPORT=data||{};
+      renderSalesReport(SALES_REPORT);
+      document.getElementById('reportLoading').textContent='Laporan berhasil diperbarui.';
+      document.getElementById('reportResults').classList.remove('hidden');
+    })
+    .withFailureHandler(err=>{
+      document.getElementById('reportLoading').textContent='Gagal memuat laporan: '+(err.message||String(err));
+    })
+    .adminGetSalesReport(PIN,range);
+}
+
+function renderSalesReport(data){
+  document.getElementById('reportRevenue').textContent=money(data.totalRevenue);
+  document.getElementById('reportMenuRevenue').textContent=money(data.menuRevenue);
+  document.getElementById('reportOrders').textContent=Number(data.orderCount||0).toLocaleString('id-ID');
+  document.getElementById('reportItems').textContent=Number(data.totalItems||0).toLocaleString('id-ID');
+  document.getElementById('reportShipping').textContent=money(data.shippingRevenue);
+  document.getElementById('reportAverage').textContent=money(data.averageOrderValue);
+
+  const products=(data.products||[]).map(x=>[
+    x.name,Number(x.qty||0).toLocaleString('id-ID'),money(x.revenue)
+  ]);
+  document.getElementById('reportProducts').innerHTML=reportTable(['Nama Menu','Jumlah Terjual','Nilai Menu'],products);
+
+  const payments=(data.payments||[]).map(x=>[
+    x.method,Number(x.orders||0).toLocaleString('id-ID'),money(x.total)
+  ]);
+  document.getElementById('reportPayments').innerHTML=reportTable(['Metode Pembayaran','Pesanan','Total Dibayar'],payments);
+
+  const daily=(data.daily||[]).map(x=>[
+    x.date,Number(x.orders||0).toLocaleString('id-ID'),Number(x.items||0).toLocaleString('id-ID'),money(x.total)
+  ]);
+  document.getElementById('reportDaily').innerHTML=reportTable(['Tanggal Selesai','Pesanan','Menu','Total Diterima'],daily);
+}
+
+/* KELUAR */
+function logout(){
+  PIN='';
+  DATA={};
+  ORDERS=[];
+  SELECTED_ORDER=null;
+
+  document.getElementById('pin').value='';
+  document.getElementById('dashboard').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+}
+
+</script>
+</body>
+</html>
