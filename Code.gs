@@ -1,6 +1,6 @@
 
 const SPREADSHEET_ID = '1nqqVCMxU4zD1rPjdBzIJON92ZnGlFil2';
-const ADMIN_PIN = 'GANTI_DENGAN_PIN_ADMIN_BARU';
+const ADMIN_PIN = '111225';
 
 
 function doGet(e) {
