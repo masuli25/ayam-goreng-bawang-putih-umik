@@ -459,24 +459,7 @@ function adminUpdateShipping(pin, orderId, shippingFee) {
   throw new Error('Pesanan tidak ditemukan.');
 }
 
-function adminUpdateOrderStatus(pin, orderId, status) {
-  cekPIN(pin);
 
-  const sheet = ensureOrderSheet();
-  const values = sheet.getDataRange().getValues();
-  const headers = values[0].map(h => String(h).trim());
-  const idCol = headers.indexOf('order_id');
-  const statusCol = headers.indexOf('status');
-
-  for (let i = 1; i < values.length; i++) {
-    if (String(values[i][idCol]) === String(orderId)) {
-      sheet.getRange(i + 1, statusCol + 1).setValue(String(status));
-      return 'Status pesanan diperbarui.';
-    }
-  }
-
-  throw new Error('Pesanan tidak ditemukan.');
-}
 
 function tesHasilAdminGetOrders(pin) {
   const hasil = adminGetOrders(pin);
