@@ -174,11 +174,37 @@
         <input id="reportMonth" type="month">
       </div>
       <button class="gold" onclick="loadSalesReport()">TAMPILKAN LAPORAN</button>
+
+      <div class="item" style="margin-top:16px">
+        <h3>Tambah Penghasilan GrabFood / ShopeeFood</h3>
+        <p class="muted">Masukkan penghasilan bersih yang benar-benar diterima dari laporan pencairan platform, bukan omzet kotor sebelum potongan.</p>
+        <div class="row">
+          <div>
+            <label>Tanggal Penghasilan</label>
+            <input id="platformDate" type="date">
+          </div>
+          <div>
+            <label>Platform</label>
+            <select id="platformName">
+              <option value="GrabFood">GrabFood</option>
+              <option value="ShopeeFood">ShopeeFood</option>
+            </select>
+          </div>
+        </div>
+        <label>Penghasilan Bersih (Rp)</label>
+        <input id="platformAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Contoh: 175000">
+        <label>Catatan (opsional)</label>
+        <input id="platformNote" maxlength="250" placeholder="Contoh: Pencairan tanggal 2 Desember">
+        <button class="gold" onclick="savePlatformRevenue()">SIMPAN PENGHASILAN</button>
+      </div>
+
       <div id="reportRange" class="muted" style="margin-top:10px"></div>
       <div id="reportLoading" class="muted" style="margin-top:12px">Pilih periode lalu tampilkan laporan.</div>
       <div id="reportResults" class="hidden">
         <div class="report-grid">
-          <div class="report-stat"><small>UANG DITERIMA (TOTAL)</small><strong id="reportRevenue">Rp0</strong></div>
+          <div class="report-stat"><small>PENGHASILAN WEBSITE</small><strong id="reportRevenue">Rp0</strong></div>
+          <div class="report-stat"><small>PENGHASILAN GRABFOOD + SHOPEEFOOD</small><strong id="reportPlatformRevenue">Rp0</strong></div>
+          <div class="report-stat"><small>JUMLAH KESELURUHAN</small><strong id="reportCombinedRevenue">Rp0</strong></div>
           <div class="report-stat"><small>SUBTOTAL MENU</small><strong id="reportMenuRevenue">Rp0</strong></div>
           <div class="report-stat"><small>PESANAN SELESAI</small><strong id="reportOrders">0</strong></div>
           <div class="report-stat"><small>MENU TERJUAL</small><strong id="reportItems">0</strong></div>
@@ -188,6 +214,11 @@
         <div class="report-section">
           <h3>Penjualan per Menu</h3>
           <div id="reportProducts" class="report-scroll"></div>
+        </div>
+        <div class="report-section">
+          <h3>Rincian Penghasilan Platform</h3>
+          <div id="reportPlatformSummary" class="report-scroll"></div>
+          <div id="reportPlatformEntries" class="report-scroll"></div>
         </div>
         <div class="report-section">
           <h3>Pembayaran</h3>
@@ -1357,6 +1388,11 @@ function localDateString(date){
   return y+'-'+m+'-'+d;
 }
 
+document.addEventListener('DOMContentLoaded',function(){
+  const dateInput=document.getElementById('platformDate');
+  if(dateInput) dateInput.value=localDateString(new Date());
+});
+
 function handleReportPeriodChange(){
   const period=document.getElementById('reportPeriod').value;
   document.getElementById('reportDateWrap').classList.toggle('hidden',period!=='date');
@@ -1417,9 +1453,17 @@ function loadSalesReport(){
   google.script.run
     .withSuccessHandler(data=>{
       SALES_REPORT=data||{};
-      renderSalesReport(SALES_REPORT);
-      document.getElementById('reportLoading').textContent='Laporan berhasil diperbarui.';
-      document.getElementById('reportResults').classList.remove('hidden');
+      google.script.run
+        .withSuccessHandler(platformData=>{
+          SALES_REPORT.platform=platformData||{entries:[],grabFood:0,shopeeFood:0,total:0};
+          renderSalesReport(SALES_REPORT);
+          document.getElementById('reportLoading').textContent='Laporan berhasil diperbarui.';
+          document.getElementById('reportResults').classList.remove('hidden');
+        })
+        .withFailureHandler(err=>{
+          document.getElementById('reportLoading').textContent='Gagal memuat penghasilan platform: '+(err.message||String(err));
+        })
+        .adminGetPlatformRevenue(PIN,range);
     })
     .withFailureHandler(err=>{
       document.getElementById('reportLoading').textContent='Gagal memuat laporan: '+(err.message||String(err));
@@ -1427,9 +1471,44 @@ function loadSalesReport(){
     .adminGetSalesReport(PIN,range);
 }
 
+function savePlatformRevenue(){
+  const data={
+    tanggal:document.getElementById('platformDate').value,
+    platform:document.getElementById('platformName').value,
+    penghasilan_bersih:Number(document.getElementById('platformAmount').value||0),
+    catatan:document.getElementById('platformNote').value.trim()
+  };
+  if(!data.tanggal){alert('Pilih tanggal penghasilan.');return;}
+  if(!Number.isSafeInteger(data.penghasilan_bersih)||data.penghasilan_bersih<=0){
+    alert('Masukkan penghasilan bersih lebih dari 0.');return;
+  }
+  google.script.run
+    .withSuccessHandler(result=>{
+      message(result.message||'Penghasilan platform berhasil disimpan.');
+      document.getElementById('platformAmount').value='';
+      document.getElementById('platformNote').value='';
+      loadSalesReport();
+    })
+    .withFailureHandler(err=>alert('Gagal menyimpan: '+(err.message||String(err))))
+    .adminSavePlatformRevenue(PIN,data);
+}
+
 function renderSalesReport(data){
+  const platform=data.platform||{entries:[],grabFood:0,shopeeFood:0,total:0};
   document.getElementById('reportRevenue').textContent=money(data.totalRevenue);
+  document.getElementById('reportPlatformRevenue').textContent=money(platform.total);
+  document.getElementById('reportCombinedRevenue').textContent=money(Number(data.totalRevenue||0)+Number(platform.total||0));
   document.getElementById('reportMenuRevenue').textContent=money(data.menuRevenue);
+
+  document.getElementById('reportPlatformSummary').innerHTML=reportTable(
+    ['Sumber Penghasilan','Penghasilan Bersih'],
+    [['GrabFood',money(platform.grabFood)],['ShopeeFood',money(platform.shopeeFood)],['Total Platform',money(platform.total)]]
+  );
+  const platformRows=(platform.entries||[]).map(x=>[
+    x.tanggal,x.platform,money(x.penghasilan_bersih),x.catatan||'-'
+  ]);
+  document.getElementById('reportPlatformEntries').innerHTML=
+    '<h4>Riwayat Input Manual</h4>'+reportTable(['Tanggal','Platform','Penghasilan Bersih','Catatan'],platformRows);
   document.getElementById('reportOrders').textContent=Number(data.orderCount||0).toLocaleString('id-ID');
   document.getElementById('reportItems').textContent=Number(data.totalItems||0).toLocaleString('id-ID');
   document.getElementById('reportShipping').textContent=money(data.shippingRevenue);
