@@ -413,6 +413,7 @@ function renderAll(){
   renderProducts();
   renderCategories();
   renderSettings();
+  renderManualCart();
 }
 
 function showTab(name,button){
@@ -424,6 +425,7 @@ function showTab(name,button){
   button.classList.add('active');
 
   if(name==='pesanan') loadOrders();
+  if(name==='kasir') { renderManualProducts(); renderManualCart(); }
   if(name==='laporan') { handleReportPeriodChange(); loadSalesReport(); }
 }
 
