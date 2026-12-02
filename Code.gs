@@ -756,7 +756,7 @@ function adminSavePlatformRevenue(pin, data) {
   const amount = Number(data.penghasilan_bersih || 0);
   const note = String(data.catatan || '').trim().substring(0, 250);
 
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('Tanggal penghasilan tidak valid.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Tanggal penghasilan tidak valid.');
   if (['GrabFood', 'ShopeeFood'].indexOf(platform) === -1) throw new Error('Pilih GrabFood atau ShopeeFood.');
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Penghasilan bersih harus berupa angka lebih dari 0.');
 
@@ -771,8 +771,8 @@ function adminGetPlatformRevenue(pin, filters) {
   filters = filters || {};
   const startDate = String(filters.startDate || '').trim();
   const endDate = String(filters.endDate || '').trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate) ||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || startDate > endDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || startDate > endDate) {
     throw new Error('Rentang tanggal laporan platform tidak valid.');
   }
 
