@@ -33,6 +33,17 @@
     .product-list-row{display:flex;align-items:center;gap:12px}
     .product-list-row img{width:72px;height:72px;object-fit:cover;border-radius:9px;background:#f1f1f1;flex-shrink:0}
     .manual-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
+    .manual-option-shade{position:relative;margin:12px 0;padding:14px;background:#f7f7f7;border:1px solid #ddd;border-radius:12px}
+    .manual-option-modal{background:#fff;border-radius:10px;padding:14px}
+    .manual-option-modal h3{margin-bottom:4px}
+    .manual-option-group{margin:12px 0}
+    .receipt-preview{width:100%;max-width:300px;margin:10px auto;padding:16px 13px;background:#fff;border:1px dashed #aaa;color:#111;font-family:monospace;font-size:12px;line-height:1.45;box-shadow:0 2px 10px #0000000c;overflow-wrap:anywhere}
+    .receipt-preview .center{text-align:center}
+    .receipt-preview .receipt-line{display:flex;justify-content:space-between;gap:8px}
+    .receipt-preview .receipt-rule{border-top:1px dashed #333;margin:8px 0}
+    .receipt-preview .receipt-item{margin:7px 0}
+    .receipt-preview .muted{font-size:10px;color:#555}
+
     .qty-controls{display:flex;align-items:center;gap:5px}
     .qty-controls button{padding:7px 10px;margin:0}
     @media(max-width:560px){.product-admin-grid{grid-template-columns:1fr}.admin-product-card img{width:82px;height:82px}}
@@ -80,6 +91,7 @@
     <div class="tabs">
       <button class="active" onclick="showTab('produk',this)">Produk</button>
       <button onclick="showTab('pesanan',this)">Pesanan</button>
+      <button onclick="showTab('kasir',this)">Kasir</button>
       <button onclick="showTab('laporan',this)">Laporan</button>
       <button onclick="showTab('kategori',this)">Kategori</button>
       <button onclick="showTab('pengaturan',this)">Tampilan & Toko</button>
@@ -132,39 +144,6 @@
     <!-- PESANAN -->
     <div id="tab-pesanan" class="card hidden">
       <h3>Pesanan & Penjualan Toko</h3>
-      <div class="item">
-        <h3>+ Buat Pesanan Manual / Kasir Toko</h3>
-        <p class="muted">Untuk transaksi pelanggan yang datang langsung ke warung. Pilih produk, masukkan jumlah, lalu simpan sebagai pesanan baru.</p>
-        <label>Nama Pelanggan (opsional)</label>
-        <input id="manualCustomer" placeholder="Contoh: Pelanggan toko" value="Pelanggan Toko">
-        <label>Pilih Menu</label>
-        <div id="manualProductGrid" class="product-admin-grid"></div>
-        <hr>
-        <h3>Keranjang Pesanan</h3>
-        <div id="manualCart"><p class="muted">Belum ada menu dipilih.</p></div>
-        <div class="price" id="manualTotal">Total: Rp0</div>
-        <div class="row">
-          <div>
-            <label>Metode Pembayaran</label>
-            <select id="manualPayment">
-              <option value="TUNAI">Tunai</option>
-              <option value="QRIS">QRIS</option>
-              <option value="TRANSFER">Transfer</option>
-            </select>
-          </div>
-          <div>
-            <label>Status Pembayaran</label>
-            <select id="manualPaid">
-              <option value="SUDAH DIBAYAR">Sudah dibayar</option>
-              <option value="BELUM DIBAYAR">Belum dibayar</option>
-            </select>
-          </div>
-        </div>
-        <label>Catatan (opsional)</label>
-        <input id="manualNotes" placeholder="Contoh: makan di tempat / bungkus">
-        <button class="gold" onclick="saveManualOrder()">SIMPAN PESANAN TOKO</button>
-        <button onclick="clearManualCart()">KOSONGKAN KERANJANG</button>
-      </div>
       <hr>
       <h3>Daftar Pesanan Masuk</h3>
       <p class="muted">Pesanan pelanggan dari website AYAM BAWANG UMIK.</p>
@@ -198,6 +177,46 @@
         </div>
         <button class="red" onclick="printReceipt()">CETAK STRUK 58 MM</button>
       </div>
+    </div>
+
+    <!-- KASIR -->
+    <div id="tab-kasir" class="card hidden">
+      <h3>Kasir Toko</h3>
+      <p class="muted">Buat transaksi untuk pelanggan yang datang langsung. Pilih menu dan varian ayam, sambal, atau tambahan sesuai pilihan pelanggan.</p>
+      <label>Nama Pelanggan (opsional)</label>
+      <input id="manualCustomer" placeholder="Nama pelanggan" value="Pelanggan Toko">
+      <label>Pilih Menu</label>
+      <div id="manualProductGrid" class="product-admin-grid"></div>
+      <div id="manualOptionShade" class="manual-option-shade hidden">
+        <div class="manual-option-modal">
+          <h3 id="manualOptionTitle">Pilihan Menu</h3>
+          <p class="muted">Silakan pilih varian menu.</p>
+          <div id="manualOptionFields"></div>
+          <label>Nama untuk menu ini (opsional)</label>
+          <input id="manualPersonName" maxlength="40" placeholder="Contoh: Nisa">
+          <div class="row">
+            <button onclick="closeManualOptions()">BATAL</button>
+            <button class="gold" id="manualConfirmOption" onclick="confirmManualOptions()">TAMBAH</button>
+          </div>
+        </div>
+      </div>
+      <hr>
+      <h3>Keranjang Pesanan</h3>
+      <div id="manualCart"><p class="muted">Belum ada menu dipilih.</p></div>
+      <div class="price" id="manualTotal">Total: Rp0</div>
+      <div class="row">
+        <div><label>Metode Pembayaran</label><select id="manualPayment"><option value="TUNAI">Tunai</option><option value="QRIS">QRIS</option><option value="TRANSFER">Transfer</option></select></div>
+        <div><label>Status Pembayaran</label><select id="manualPaid"><option value="SUDAH DIBAYAR">Sudah dibayar</option><option value="BELUM DIBAYAR">Belum dibayar</option></select></div>
+      </div>
+      <label>Catatan (opsional)</label>
+      <input id="manualNotes" placeholder="Contoh: makan di tempat / bungkus">
+      <button class="gold" onclick="saveManualOrder()">SIMPAN TRANSAKSI</button>
+      <button onclick="clearManualCart()">KOSONGKAN KERANJANG</button>
+      <hr>
+      <h3>Pratinjau Struk 58 mm</h3>
+      <p class="muted">Pratinjau mengikuti isi keranjang. Setelah transaksi disimpan, tombol cetak akan aktif.</p>
+      <div id="kasirReceiptPreview" class="receipt-preview"></div>
+      <button id="kasirPrintButton" class="red hidden" onclick="printReceipt()">CETAK STRUK 58 MM</button>
     </div>
 
     <!-- LAPORAN PENJUALAN -->
@@ -397,7 +416,7 @@ function renderAll(){
 }
 
 function showTab(name,button){
-  ['produk','pesanan','laporan','kategori','pengaturan'].forEach(x=>
+  ['produk','pesanan','kasir','laporan','kategori','pengaturan'].forEach(x=>
     document.getElementById('tab-'+x).classList.add('hidden'));
 
   document.getElementById('tab-'+name).classList.remove('hidden');
@@ -621,122 +640,142 @@ function refreshData(){
     .adminGetData(PIN);
 }
 
-/* KASIR / PESANAN MANUAL */
-let MANUAL_CART=[];
 
+/* KASIR TOKO */
+let MANUAL_CART=[];
+let MANUAL_SELECTED_PRODUCT=null;
+let MANUAL_SAVED_ORDER=null;
+function getManualChoices(id){return (DATA.pilihan||[]).filter(x=>String(x.produk_id)===String(id));}
+function manualChoiceReady(x){return String(x.tersedia||'READY').toUpperCase()==='READY';}
 function renderManualProducts(){
-  const grid=document.getElementById('manualProductGrid');
-  if(!grid)return;
-  grid.innerHTML='';
+  const grid=document.getElementById('manualProductGrid');if(!grid)return;grid.innerHTML='';
   const products=(DATA.produk||[]).filter(p=>String(p.tersedia||'YA').toUpperCase()==='YA');
-  if(!products.length){grid.innerHTML='<p class="muted">Belum ada produk yang tersedia.</p>';return;}
+  if(!products.length){grid.innerHTML='<p class="muted">Belum ada produk tersedia.</p>';return;}
   products.forEach(p=>{
-    const card=document.createElement('div');
-    card.className='admin-product-card';
-    const img=document.createElement('img');
-    img.src=p.foto_url||'';
-    img.alt=p.nama_produk||'Foto produk';
-    img.onerror=function(){this.style.display='none';};
-    const meta=document.createElement('div');
-    meta.className='product-meta';
-    const name=document.createElement('strong');
-    name.textContent=p.nama_produk||'Tanpa nama';
-    const price=document.createElement('div');
-    price.className='muted';
-    price.textContent=money(p.harga);
-    const add=document.createElement('button');
-    add.className='gold';
-    add.textContent='+ TAMBAH';
-    add.onclick=()=>addManualProduct(p.id);
-    meta.append(name,price,add);
-    card.append(img,meta);
-    grid.appendChild(card);
+    const card=document.createElement('div');card.className='admin-product-card';
+    const img=document.createElement('img');img.src=p.foto_url||'';img.alt=p.nama_produk||'Foto produk';img.onerror=function(){this.style.display='none';};
+    const meta=document.createElement('div');meta.className='product-meta';
+    const name=document.createElement('strong');name.textContent=p.nama_produk||'Tanpa nama';
+    const price=document.createElement('div');price.className='muted';price.textContent=money(p.harga);
+    const add=document.createElement('button');add.className='gold';add.textContent='+ PILIH';add.onclick=()=>openManualOptions(p.id);
+    meta.append(name,price,add);card.append(img,meta);grid.appendChild(card);
   });
 }
-
-function addManualProduct(productId){
-  const product=(DATA.produk||[]).find(p=>String(p.id)===String(productId));
-  if(!product)return;
-  const existing=MANUAL_CART.find(x=>String(x.id)===String(productId));
-  if(existing) existing.qty++;
-  else MANUAL_CART.push({id:String(product.id),name:product.nama_produk,price:Number(product.harga||0),qty:1});
-  renderManualCart();
+function openManualOptions(id){
+  const product=(DATA.produk||[]).find(p=>String(p.id)===String(id));if(!product)return;
+  const rows=getManualChoices(id),groups=[...new Set(rows.map(x=>String(x.grup||'').trim()).filter(Boolean))];
+  MANUAL_SELECTED_PRODUCT=product;
+  if(!groups.length){addManualProduct(product,[],'');return;}
+  document.getElementById('manualOptionTitle').textContent=product.nama_produk;
+  document.getElementById('manualPersonName').value='';
+  const fields=document.getElementById('manualOptionFields');fields.innerHTML='';
+  let blocked=false;
+  groups.forEach(group=>{
+    const choices=rows.filter(x=>String(x.grup||'').trim()===group),ready=choices.filter(manualChoiceReady);
+    const wrap=document.createElement('div');wrap.className='manual-option-group';
+    const label=document.createElement('label');label.textContent=group==='AYAM'?'Pilih Jenis Ayam':group==='SAMBAL'?'Pilih Sambal':'Pilih '+group;
+    const select=document.createElement('select');select.dataset.group=group;
+    choices.forEach(choice=>{
+      const option=document.createElement('option');option.value=String(choice.nama_pilihan||'');
+      const extra=Number(choice.tambahan_harga||0);
+      option.textContent=String(choice.nama_pilihan||'')+(extra>0?' (+'+money(extra)+')':'')+(manualChoiceReady(choice)?'':' — HABIS');
+      option.disabled=!manualChoiceReady(choice);select.appendChild(option);
+    });
+    if(ready.length)select.value=String(ready[0].nama_pilihan);else{select.disabled=true;blocked=true;}
+    wrap.append(label,select);fields.appendChild(wrap);
+  });
+  document.getElementById('manualConfirmOption').disabled=blocked;
+  document.getElementById('manualOptionShade').classList.remove('hidden');
 }
-
-function changeManualQty(productId,delta){
-  const item=MANUAL_CART.find(x=>String(x.id)===String(productId));
-  if(!item)return;
-  item.qty+=delta;
-  if(item.qty<=0)MANUAL_CART=MANUAL_CART.filter(x=>String(x.id)!==String(productId));
-  renderManualCart();
+function closeManualOptions(){document.getElementById('manualOptionShade').classList.add('hidden');MANUAL_SELECTED_PRODUCT=null;}
+function confirmManualOptions(){
+  if(!MANUAL_SELECTED_PRODUCT)return;
+  const product=MANUAL_SELECTED_PRODUCT,rows=getManualChoices(product.id);
+  const selects=[...document.querySelectorAll('#manualOptionFields select')];
+  if(selects.some(s=>s.disabled||!s.value)){alert('Pilihan menu ini belum tersedia.');return;}
+  const options=selects.map(s=>{
+    const found=rows.find(x=>String(x.grup||'').trim()===s.dataset.group&&String(x.nama_pilihan)===s.value&&manualChoiceReady(x));
+    if(!found)throw new Error('Pilihan tidak valid.');
+    return {group:s.dataset.group,name:String(found.nama_pilihan),price:Number(found.tambahan_harga||0)};
+  });
+  const personName=document.getElementById('manualPersonName').value.trim();
+  closeManualOptions();addManualProduct(product,options,personName);
 }
-
+function addManualProduct(product,options,personName){
+  const key=String(product.id)+'::'+(options||[]).map(x=>x.group+'='+x.name).join('|')+'::'+String(personName||'').toLowerCase();
+  const existing=MANUAL_CART.find(x=>x.key===key);
+  if(existing)existing.qty++;
+  else MANUAL_CART.push({key:key,productId:String(product.id),name:product.nama_produk,basePrice:Number(product.harga||0),options:options||[],personName:String(personName||''),qty:1});
+  MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton').classList.add('hidden');renderManualCart();
+}
+function changeManualQty(key,delta){
+  const item=MANUAL_CART.find(x=>x.key===key);if(!item)return;
+  item.qty+=delta;if(item.qty<=0)MANUAL_CART=MANUAL_CART.filter(x=>x.key!==key);
+  MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton').classList.add('hidden');renderManualCart();
+}
+function manualUnitPrice(item){return Number(item.basePrice||0)+(item.options||[]).reduce((s,x)=>s+Number(x.price||0),0);}
 function renderManualCart(){
-  const box=document.getElementById('manualCart');
-  const totalEl=document.getElementById('manualTotal');
-  if(!box||!totalEl)return;
-  box.innerHTML='';
-  if(!MANUAL_CART.length){
-    box.innerHTML='<p class="muted">Belum ada menu dipilih.</p>';
-    totalEl.textContent='Total: Rp0';
-    return;
-  }
+  const box=document.getElementById('manualCart'),totalEl=document.getElementById('manualTotal');if(!box||!totalEl)return;
+  box.innerHTML='';if(!MANUAL_CART.length)box.innerHTML='<p class="muted">Belum ada menu dipilih.</p>';
   let total=0;
   MANUAL_CART.forEach(item=>{
-    const row=document.createElement('div');
-    row.className='manual-cart-row';
-    const details=document.createElement('div');
-    const name=document.createElement('strong');
-    name.textContent=item.name;
-    const subtotal=document.createElement('div');
-    subtotal.className='muted';
-    subtotal.textContent=money(item.price)+' × '+item.qty+' = '+money(item.price*item.qty);
-    details.append(name,subtotal);
-    const controls=document.createElement('div');
-    controls.className='qty-controls';
-    const minus=document.createElement('button');
-    minus.textContent='−';
-    minus.onclick=()=>changeManualQty(item.id,-1);
-    const qty=document.createElement('strong');
-    qty.textContent=item.qty;
-    const plus=document.createElement('button');
-    plus.textContent='+';
-    plus.onclick=()=>changeManualQty(item.id,1);
-    controls.append(minus,qty,plus);
-    row.append(details,controls);
-    box.appendChild(row);
-    total+=item.price*item.qty;
+    const unit=manualUnitPrice(item),row=document.createElement('div');row.className='manual-cart-row';
+    const details=document.createElement('div'),name=document.createElement('strong');name.textContent=(item.personName?item.personName+' — ':'')+item.name;
+    const opts=document.createElement('div');opts.className='muted';opts.textContent=(item.options||[]).map(x=>x.group+': '+x.name).join(' • ')||'Tanpa pilihan tambahan';
+    const sub=document.createElement('div');sub.className='muted';sub.textContent=money(unit)+' × '+item.qty+' = '+money(unit*item.qty);
+    details.append(name,opts,sub);
+    const controls=document.createElement('div');controls.className='qty-controls';
+    const minus=document.createElement('button');minus.textContent='−';minus.onclick=()=>changeManualQty(item.key,-1);
+    const qty=document.createElement('strong');qty.textContent=item.qty;
+    const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeManualQty(item.key,1);
+    controls.append(minus,qty,plus);row.append(details,controls);box.appendChild(row);total+=unit*item.qty;
   });
-  totalEl.textContent='Total: '+money(total);
+  totalEl.textContent='Total: '+money(total);renderKasirReceiptPreview();
 }
-
-function clearManualCart(){
-  MANUAL_CART=[];
-  renderManualCart();
+function clearManualCart(){MANUAL_CART=[];MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton').classList.add('hidden');renderManualCart();}
+function renderKasirReceiptPreview(order){
+  const preview=document.getElementById('kasirReceiptPreview');if(!preview)return;
+  const saved=order||MANUAL_SAVED_ORDER,items=saved?saved.items:MANUAL_CART;
+  const subtotal=saved?Number(saved.subtotal||0):MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*Number(x.qty||0),0);
+  const customer=saved?saved.customer:(document.getElementById('manualCustomer')?.value||'Pelanggan Toko');
+  const orderId=saved?saved.order_id:'PRATINJAU';
+  const payment=saved?saved.payment:(document.getElementById('manualPayment')?.value||'TUNAI');
+  const notes=saved?saved.notes:(document.getElementById('manualNotes')?.value||'');
+  const date=saved?saved.created_at:new Date().toLocaleString('id-ID');
+  let html='<div class="center"><strong>'+escapeHTML(document.getElementById('receiptTitle')?.value||'AYAM GORENG BAWANG PUTIH UMIK')+'</strong>';
+  if(document.getElementById('receiptHeader')?.value)html+='<div>'+escapeHTML(document.getElementById('receiptHeader').value)+'</div>';
+  html+='<div class="receipt-rule"></div><strong>STRUK PENJUALAN</strong></div>';
+  html+='<div>No: '+escapeHTML(orderId)+'</div><div>'+escapeHTML(date)+'</div><div>Pelanggan: '+escapeHTML(customer)+'</div><div>Metode: DATANG LANGSUNG</div><div class="receipt-rule"></div>';
+  (items||[]).forEach(item=>{
+    const unit=Number(item.basePrice||0)+(item.options||[]).reduce((s,x)=>s+Number(x.price||0),0);
+    html+='<div class="receipt-item"><strong>'+escapeHTML((item.personName?item.personName+' — ':'')+item.name)+'</strong>';
+    html+='<div>'+Number(item.qty||0)+' × '+money(unit)+' <span style="float:right">'+money(unit*Number(item.qty||0))+'</span></div>';
+    (item.options||[]).forEach(x=>html+='<div class="muted">'+escapeHTML(x.group+': '+x.name)+'</div>');
+    html+='</div>';
+  });
+  html+='<div class="receipt-rule"></div><div class="receipt-line"><span>Subtotal</span><strong>'+money(subtotal)+'</strong></div>';
+  html+='<div class="receipt-line"><span>Ongkir</span><span>Rp0</span></div>';
+  html+='<div class="receipt-line" style="font-size:15px;margin-top:7px"><strong>TOTAL</strong><strong>'+money(subtotal)+'</strong></div>';
+  html+='<div class="receipt-rule"></div><div>Pembayaran: '+escapeHTML(payment)+'</div>';
+  if(saved&&String(saved.notes||'').includes('BELUM DIBAYAR'))html+='<div>Status: BELUM DIBAYAR</div>';
+  if(notes)html+='<div>Catatan: '+escapeHTML(notes)+'</div>';
+  html+='<div class="receipt-rule"></div><div class="center">'+escapeHTML(document.getElementById('receiptFooter')?.value||'TERIMA KASIH SUDAH MEMESAN')+'</div><div class="center">AYAM BAWANG UMIK</div>';
+  preview.innerHTML=html;
 }
-
 function saveManualOrder(){
   if(!MANUAL_CART.length){alert('Pilih minimal satu menu.');return;}
-  const data={
-    customer:document.getElementById('manualCustomer').value.trim()||'Pelanggan Toko',
-    payment:document.getElementById('manualPayment').value,
-    paid_status:document.getElementById('manualPaid').value,
-    notes:document.getElementById('manualNotes').value.trim(),
-    items:MANUAL_CART.map(item=>({productId:item.id,name:item.name,basePrice:item.price,price:item.price,qty:item.qty,options:[]})),
-    subtotal:MANUAL_CART.reduce((sum,item)=>sum+item.price*item.qty,0)
-  };
-  if(!confirm('Simpan pesanan toko sebesar '+money(data.subtotal)+'?'))return;
-  google.script.run
-    .withSuccessHandler(result=>{
-      MANUAL_CART=[];
-      renderManualCart();
-      document.getElementById('manualNotes').value='';
-      message('Pesanan toko berhasil dibuat: '+result.order_id);
-      loadOrders();
-    })
-    .withFailureHandler(err=>alert('Gagal membuat pesanan toko: '+(err.message||String(err))))
-    .adminSaveManualOrder(PIN,data);
+  const data={customer:document.getElementById('manualCustomer').value.trim()||'Pelanggan Toko',payment:document.getElementById('manualPayment').value,paid_status:document.getElementById('manualPaid').value,notes:document.getElementById('manualNotes').value.trim(),items:MANUAL_CART.map(x=>({productId:x.productId,qty:x.qty,options:x.options,personName:x.personName})),subtotal:MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*x.qty,0)};
+  if(!confirm('Simpan transaksi toko sebesar '+money(data.subtotal)+'?'))return;
+  google.script.run.withSuccessHandler(result=>{
+    const now=new Date();
+    const order={order_id:result.order_id,created_at:now.toLocaleString('id-ID'),customer:data.customer,phone:'',service:'DATANG LANGSUNG',order_time:now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),address:'Pembelian langsung di toko',payment:data.payment,notes:data.paid_status+(data.notes?' • '+data.notes:''),items:result.items||[],subtotal:result.total,shipping_fee:0,total:result.total,status:'BARU'};
+    MANUAL_SAVED_ORDER=order;SELECTED_ORDER=order;renderKasirReceiptPreview(order);
+    document.getElementById('kasirPrintButton').classList.remove('hidden');
+    message('Transaksi tersimpan: '+result.order_id+'. Struk siap dicetak.');loadOrders();
+  }).withFailureHandler(err=>alert('Gagal menyimpan transaksi: '+(err.message||String(err)))).adminSaveManualOrder(PIN,data);
 }
+document.addEventListener('input',function(e){if(e.target&&['manualCustomer','manualNotes'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');renderKasirReceiptPreview();}});
+document.addEventListener('change',function(e){if(e.target&&['manualPayment','manualPaid'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');renderKasirReceiptPreview();}});
 
 /* PESANAN */
 function loadOrders(){
