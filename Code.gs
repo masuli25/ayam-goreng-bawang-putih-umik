@@ -330,6 +330,95 @@ function saveCustomerOrder(data) {
   }
 }
 
+function adminSaveManualOrder(pin, data) {
+  cekPIN(pin);
+  data = data || {};
+  const customer = String(data.customer || 'Pelanggan Toko').trim().substring(0, 100);
+  const payment = String(data.payment || '').trim();
+  const paidStatus = String(data.paid_status || '').trim();
+  const notes = String(data.notes || '').trim().substring(0, 1000);
+  const requestedItems = Array.isArray(data.items) ? data.items : [];
+
+  if (!requestedItems.length) throw new Error('Pilih minimal satu produk.');
+  if (['TUNAI', 'QRIS', 'TRANSFER'].indexOf(payment) === -1) throw new Error('Metode pembayaran tidak valid.');
+  if (['SUDAH DIBAYAR', 'BELUM DIBAYAR'].indexOf(paidStatus) === -1) throw new Error('Status pembayaran tidak valid.');
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const productSheet = ss.getSheetByName('PRODUK');
+  if (!productSheet) throw new Error('Tab PRODUK tidak ditemukan.');
+  const productRows = productSheet.getDataRange().getValues();
+  const productHeaders = productRows[0].map(h => String(h).trim());
+  const idCol = productHeaders.indexOf('id');
+  const nameCol = productHeaders.indexOf('nama_produk');
+  const priceCol = productHeaders.indexOf('harga');
+  const availableCol = productHeaders.indexOf('tersedia');
+  if ([idCol, nameCol, priceCol].some(i => i < 0)) throw new Error('Kolom PRODUK tidak lengkap.');
+
+  const productMap = {};
+  productRows.slice(1).forEach(row => {
+    const id = String(row[idCol] || '');
+    if (!id) return;
+    productMap[id] = {
+      id:id,
+      name:String(row[nameCol] || ''),
+      price:Number(row[priceCol] || 0),
+      available:availableCol < 0 || String(row[availableCol] || 'YA').toUpperCase() === 'YA'
+    };
+  });
+
+  const items = [];
+  let subtotal = 0;
+  requestedItems.forEach(requested => {
+    const product = productMap[String(requested.productId || '')];
+    const qty = Number(requested.qty || 0);
+    if (!product || !product.available) throw new Error('Produk tidak ditemukan atau sedang tidak tersedia.');
+    if (!Number.isSafeInteger(qty) || qty < 1 || qty > 99) throw new Error('Jumlah produk tidak valid.');
+    items.push({
+      productId:product.id,
+      name:product.name,
+      basePrice:product.price,
+      price:product.price,
+      qty:qty,
+      options:[]
+    });
+    subtotal += product.price * qty;
+  });
+
+  if (!Number.isSafeInteger(subtotal) || subtotal <= 0) throw new Error('Total pesanan tidak valid.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sheet = ensureOrderSheet();
+    const now = new Date();
+    const orderId = 'TOKO-' +
+      Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd-HHmmss') +
+      '-' + Math.floor(100 + Math.random() * 900);
+    const record = {
+      order_id:orderId,
+      created_at:now,
+      customer:customer,
+      phone:'',
+      service:'DATANG LANGSUNG',
+      order_time:Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'),
+      address:'Pembelian langsung di toko',
+      payment:payment,
+      notes:(paidStatus + (notes ? ' • ' + notes : '')).substring(0, 1000),
+      items_json:JSON.stringify(items),
+      subtotal:subtotal,
+      shipping_fee:0,
+      total:subtotal,
+      status:'BARU',
+      completed_at:''
+    };
+    const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(h=>String(h).trim());
+    sheet.appendRow(headers.map(header=>Object.prototype.hasOwnProperty.call(record,header)?record[header]:''));
+    return {success:true,order_id:orderId,total:subtotal};
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function adminUpdateOrderStatus(pin, orderId, status) {
   cekPIN(pin);
 
