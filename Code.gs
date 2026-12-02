@@ -205,7 +205,8 @@ function adminGetData(pin) {
   return {
     produk: readSheet(ss, 'PRODUK'),
     pengaturan: readSheet(ss, 'PENGATURAN'),
-    kategori: readSheet(ss, 'KATEGORI')
+    kategori: readSheet(ss, 'KATEGORI'),
+    pilihan: readSheet(ss, 'PILIHAN')
   };
 }
 
@@ -338,52 +339,42 @@ function adminSaveManualOrder(pin, data) {
   const paidStatus = String(data.paid_status || '').trim();
   const notes = String(data.notes || '').trim().substring(0, 1000);
   const requestedItems = Array.isArray(data.items) ? data.items : [];
-
   if (!requestedItems.length) throw new Error('Pilih minimal satu produk.');
   if (['TUNAI', 'QRIS', 'TRANSFER'].indexOf(payment) === -1) throw new Error('Metode pembayaran tidak valid.');
   if (['SUDAH DIBAYAR', 'BELUM DIBAYAR'].indexOf(paidStatus) === -1) throw new Error('Status pembayaran tidak valid.');
 
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const productSheet = ss.getSheetByName('PRODUK');
-  if (!productSheet) throw new Error('Tab PRODUK tidak ditemukan.');
-  const productRows = productSheet.getDataRange().getValues();
-  const productHeaders = productRows[0].map(h => String(h).trim());
-  const idCol = productHeaders.indexOf('id');
-  const nameCol = productHeaders.indexOf('nama_produk');
-  const priceCol = productHeaders.indexOf('harga');
-  const availableCol = productHeaders.indexOf('tersedia');
-  if ([idCol, nameCol, priceCol].some(i => i < 0)) throw new Error('Kolom PRODUK tidak lengkap.');
-
+  const productRows = readSheet(ss, 'PRODUK');
+  const choiceRows = readSheet(ss, 'PILIHAN');
   const productMap = {};
-  productRows.slice(1).forEach(row => {
-    const id = String(row[idCol] || '');
-    if (!id) return;
-    productMap[id] = {
-      id:id,
-      name:String(row[nameCol] || ''),
-      price:Number(row[priceCol] || 0),
-      available:availableCol < 0 || String(row[availableCol] || 'YA').toUpperCase() === 'YA'
-    };
+  productRows.forEach(row => {
+    const id = String(row.id || '');
+    if (id) productMap[id] = {id:id,name:String(row.nama_produk || ''),price:Number(row.harga || 0),available:String(row.tersedia || 'YA').toUpperCase() === 'YA'};
   });
 
   const items = [];
   let subtotal = 0;
   requestedItems.forEach(requested => {
-    const product = productMap[String(requested.productId || '')];
+    const product = productMap[String(requested.productId || requested.id || '')];
     const qty = Number(requested.qty || 0);
     if (!product || !product.available) throw new Error('Produk tidak ditemukan atau sedang tidak tersedia.');
     if (!Number.isSafeInteger(qty) || qty < 1 || qty > 99) throw new Error('Jumlah produk tidak valid.');
-    items.push({
-      productId:product.id,
-      name:product.name,
-      basePrice:product.price,
-      price:product.price,
-      qty:qty,
-      options:[]
+    const productChoices = choiceRows.filter(choice => String(choice.produk_id) === product.id);
+    const groups = [...new Set(productChoices.map(choice => String(choice.grup || '').trim()).filter(Boolean))];
+    const requestedOptions = Array.isArray(requested.options) ? requested.options : [];
+    const selectedOptions = [];
+    groups.forEach(group => {
+      const selected = requestedOptions.find(option => String(option.group || '').trim() === group);
+      if (!selected) throw new Error('Lengkapi pilihan ' + group + ' untuk menu ' + product.name + '.');
+      const choice = productChoices.find(row => String(row.grup || '').trim() === group && String(row.nama_pilihan || '') === String(selected.name || '') && String(row.tersedia || 'READY').toUpperCase() === 'READY');
+      if (!choice) throw new Error('Pilihan ' + group + ' pada menu ' + product.name + ' tidak tersedia.');
+      selectedOptions.push({group:group,name:String(choice.nama_pilihan),price:Number(choice.tambahan_harga || 0)});
     });
-    subtotal += product.price * qty;
+    if (requestedOptions.length !== selectedOptions.length) throw new Error('Ada pilihan tambahan yang tidak valid pada menu ' + product.name + '.');
+    const unitPrice = product.price + selectedOptions.reduce((sum, option) => sum + option.price, 0);
+    items.push({productId:product.id,id:product.id,name:product.name,basePrice:product.price,price:product.price,qty:qty,options:selectedOptions,personName:String(requested.personName || '').trim().substring(0,40)});
+    subtotal += unitPrice * qty;
   });
-
   if (!Number.isSafeInteger(subtotal) || subtotal <= 0) throw new Error('Total pesanan tidak valid.');
 
   const lock = LockService.getScriptLock();
@@ -391,29 +382,17 @@ function adminSaveManualOrder(pin, data) {
   try {
     const sheet = ensureOrderSheet();
     const now = new Date();
-    const orderId = 'TOKO-' +
-      Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd-HHmmss') +
-      '-' + Math.floor(100 + Math.random() * 900);
+    const orderId = 'TOKO-' + Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd-HHmmss') + '-' + Math.floor(100 + Math.random() * 900);
     const record = {
-      order_id:orderId,
-      created_at:now,
-      customer:customer,
-      phone:'',
-      service:'DATANG LANGSUNG',
-      order_time:Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'),
-      address:'Pembelian langsung di toko',
-      payment:payment,
-      notes:(paidStatus + (notes ? ' • ' + notes : '')).substring(0, 1000),
-      items_json:JSON.stringify(items),
-      subtotal:subtotal,
-      shipping_fee:0,
-      total:subtotal,
-      status:'BARU',
-      completed_at:''
+      order_id:orderId,created_at:now,customer:customer,phone:'',
+      service:'DATANG LANGSUNG',order_time:Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'),
+      address:'Pembelian langsung di toko',payment:payment,
+      notes:(paidStatus + (notes ? ' • ' + notes : '')).substring(0,1000),
+      items_json:JSON.stringify(items),subtotal:subtotal,shipping_fee:0,total:subtotal,status:'BARU',completed_at:''
     };
     const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(h=>String(h).trim());
     sheet.appendRow(headers.map(header=>Object.prototype.hasOwnProperty.call(record,header)?record[header]:''));
-    return {success:true,order_id:orderId,total:subtotal};
+    return {success:true,order_id:orderId,total:subtotal,items:items};
   } finally {
     lock.releaseLock();
   }
