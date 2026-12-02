@@ -33,10 +33,15 @@
     .product-list-row{display:flex;align-items:center;gap:12px}
     .product-list-row img{width:72px;height:72px;object-fit:cover;border-radius:9px;background:#f1f1f1;flex-shrink:0}
     .manual-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
-    .manual-option-shade{position:relative;margin:12px 0;padding:14px;background:#f7f7f7;border:1px solid #ddd;border-radius:12px}
-    .manual-option-modal{background:#fff;border-radius:10px;padding:14px}
-    .manual-option-modal h3{margin-bottom:4px}
-    .manual-option-group{margin:12px 0}
+    .manual-option-shade{position:fixed;inset:0;z-index:1000;background:#0009;display:flex;align-items:flex-end;justify-content:center;padding:12px;overflow-y:auto}
+    .manual-option-modal{background:#fff;width:100%;max-width:520px;max-height:88vh;overflow-y:auto;border-radius:18px;padding:20px;box-shadow:0 12px 40px #0003;animation:manualModalIn .18s ease-out}
+    .manual-option-modal h3{margin:0 0 6px;font-size:19px}
+    .manual-option-modal .muted{margin:0 0 15px}
+    .manual-option-group{margin:15px 0}
+    .manual-option-modal .row{margin-top:18px}
+    .manual-option-modal .row button{flex:1}
+    @keyframes manualModalIn{from{transform:translateY(18px);opacity:.7}to{transform:translateY(0);opacity:1}}
+    @media(min-width:620px){.manual-option-shade{align-items:center}.manual-option-modal{border-radius:16px}}
     .receipt-preview{width:100%;max-width:300px;margin:10px auto;padding:16px 13px;background:#fff;border:1px dashed #aaa;color:#111;font-family:monospace;font-size:12px;line-height:1.45;box-shadow:0 2px 10px #0000000c;overflow-wrap:anywhere}
     .receipt-preview .center{text-align:center}
     .receipt-preview .receipt-line{display:flex;justify-content:space-between;gap:8px}
@@ -194,7 +199,7 @@
       <input id="manualCustomer" placeholder="Nama pelanggan" value="Pelanggan Toko">
       <label>Pilih Menu</label>
       <div id="manualProductGrid" class="product-admin-grid"></div>
-      <div id="manualOptionShade" class="manual-option-shade hidden">
+      <div id="manualOptionShade" class="manual-option-shade hidden" onclick="handleManualOptionShadeClick(event)">
         <div class="manual-option-modal">
           <h3 id="manualOptionTitle">Pilihan Menu</h3>
           <p class="muted">Silakan pilih varian menu.</p>
@@ -202,8 +207,8 @@
           <label>Nama untuk menu ini (opsional)</label>
           <input id="manualPersonName" maxlength="40" placeholder="Contoh: Nisa">
           <div class="row">
-            <button onclick="closeManualOptions()">BATAL</button>
-            <button class="gold" id="manualConfirmOption" onclick="confirmManualOptions()">TAMBAH</button>
+            <button type="button" onclick="closeManualOptions()">BATAL</button>
+            <button type="button" class="gold" id="manualConfirmOption" onclick="confirmManualOptions()">TAMBAH</button>
           </div>
         </div>
       </div>
@@ -697,6 +702,7 @@ function openManualOptions(id){
   document.getElementById('manualOptionShade').classList.remove('hidden');
 }
 function closeManualOptions(){document.getElementById('manualOptionShade').classList.add('hidden');MANUAL_SELECTED_PRODUCT=null;}
+function handleManualOptionShadeClick(event){if(event.target&&event.target.id==='manualOptionShade')closeManualOptions();}
 function confirmManualOptions(){
   if(!MANUAL_SELECTED_PRODUCT)return;
   const product=MANUAL_SELECTED_PRODUCT,rows=getManualChoices(product.id);
