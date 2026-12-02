@@ -43,6 +43,8 @@
     .receipt-preview .receipt-rule{border-top:1px dashed #333;margin:8px 0}
     .receipt-preview .receipt-item{margin:7px 0}
     .receipt-preview .muted{font-size:10px;color:#555}
+    .order-receipt-preview{max-width:320px;margin:10px auto;padding:10px;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:10px;text-align:center}
+    .order-receipt-preview img{display:block;width:100%;height:auto;background:#fff;border:1px dashed #aaa}
 
     .qty-controls{display:flex;align-items:center;gap:5px}
     .qty-controls button{padding:7px 10px;margin:0}
@@ -175,6 +177,11 @@
           <button onclick="updateOrderStatus('DIPROSES')">PROSES</button>
           <button class="green" onclick="updateOrderStatus('SELESAI')">SELESAI</button>
         </div>
+        <hr>
+        <h3>Pratinjau Struk 58 mm</h3>
+        <p class="muted">Periksa isi struk terlebih dahulu. Jika ongkos kirim diubah, muat ulang pratinjau sebelum mencetak.</p>
+        <button class="gold" type="button" onclick="previewOrderReceipt()">MUAT / PERBARUI PRATINJAU</button>
+        <div id="orderReceiptPreview" class="order-receipt-preview"><p class="muted">Memuat pratinjau struk...</p></div>
         <button class="red" onclick="printReceipt()">CETAK STRUK 58 MM</button>
       </div>
     </div>
@@ -1046,6 +1053,7 @@ function openOrder(id){
   updateTotalPreview();
 
   document.getElementById('orderDetail').classList.remove('hidden');
+  previewOrderReceipt();
   document.getElementById('orderDetail').scrollIntoView({
     behavior:'smooth'
   });
@@ -1170,6 +1178,20 @@ function escapeHTML(value){
 
 
 
+function previewOrderReceipt(){
+  if(!SELECTED_ORDER)return;
+  const preview=document.getElementById('orderReceiptPreview');
+  preview.innerHTML='<p class="muted">Membuat pratinjau struk...</p>';
+  google.script.run
+    .withSuccessHandler(function(settings){
+      renderReceipt(SELECTED_ORDER, settings || {}, true);
+    })
+    .withFailureHandler(function(err){
+      preview.innerHTML='<p class="muted">Gagal memuat pengaturan struk: '+escapeHTML(err.message||String(err))+'</p>';
+    })
+    .adminGetReceiptSettings(PIN);
+}
+
 function printReceipt(){
   if(!SELECTED_ORDER){
     alert('Pilih pesanan terlebih dahulu.');
@@ -1194,7 +1216,7 @@ function printReceipt(){
     .adminGetReceiptSettings(PIN);
 }
 
-function renderReceipt(order, settings){
+function renderReceipt(order, settings, previewOnly){
   settings = settings || {};
 
   // Nama properti harus sama dengan data dari adminGetReceiptSettings().
@@ -1558,6 +1580,23 @@ pair('ORDER', '#' + shortOrderId);
 
     if(!dataUrl || dataUrl.length < 1000){
       alert('Gambar struk kosong atau gagal dibuat.');
+      return;
+    }
+
+    if(previewOnly){
+      const preview=document.getElementById('orderReceiptPreview');
+      if(preview){
+        preview.innerHTML='';
+        const image=document.createElement('img');
+        image.src=dataUrl;
+        image.alt='Pratinjau struk pesanan 58 mm';
+        preview.appendChild(image);
+        const note=document.createElement('p');
+        note.className='muted';
+        note.textContent='Pratinjau struk berhasil dibuat. Periksa sebelum mencetak.';
+        preview.appendChild(note);
+      }
+      message('Pratinjau struk berhasil diperbarui.');
       return;
     }
 
