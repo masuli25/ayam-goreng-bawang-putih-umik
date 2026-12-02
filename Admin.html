@@ -24,6 +24,19 @@
     .tabs button{white-space:nowrap;background:#ddd;color:#222}
     .tabs button.active{background:#171717;color:white}
     .item{border:1px solid #eee;padding:12px;border-radius:9px;margin:9px 0}
+    .product-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .admin-product-card{border:1px solid #e8e8e8;border-radius:11px;padding:9px;display:flex;gap:10px;align-items:center;min-width:0}
+    .admin-product-card img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:#f1f1f1;flex-shrink:0}
+    .admin-product-card .product-meta{min-width:0;flex:1}
+    .admin-product-card .product-meta strong{display:block;line-height:1.3;margin-bottom:5px}
+    .admin-product-card button{width:100%;margin:7px 0 0;padding:9px 5px}
+    .product-list-row{display:flex;align-items:center;gap:12px}
+    .product-list-row img{width:72px;height:72px;object-fit:cover;border-radius:9px;background:#f1f1f1;flex-shrink:0}
+    .manual-cart-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
+    .qty-controls{display:flex;align-items:center;gap:5px}
+    .qty-controls button{padding:7px 10px;margin:0}
+    @media(max-width:560px){.product-admin-grid{grid-template-columns:1fr}.admin-product-card img{width:82px;height:82px}}
+
     .item strong{display:block;margin-bottom:5px}
     .muted{font-size:12px;color:#777}
     .hidden{display:none!important}
@@ -118,7 +131,42 @@
 
     <!-- PESANAN -->
     <div id="tab-pesanan" class="card hidden">
-      <h3>Pesanan Masuk</h3>
+      <h3>Pesanan & Penjualan Toko</h3>
+      <div class="item">
+        <h3>+ Buat Pesanan Manual / Kasir Toko</h3>
+        <p class="muted">Untuk transaksi pelanggan yang datang langsung ke warung. Pilih produk, masukkan jumlah, lalu simpan sebagai pesanan baru.</p>
+        <label>Nama Pelanggan (opsional)</label>
+        <input id="manualCustomer" placeholder="Contoh: Pelanggan toko" value="Pelanggan Toko">
+        <label>Pilih Menu</label>
+        <div id="manualProductGrid" class="product-admin-grid"></div>
+        <hr>
+        <h3>Keranjang Pesanan</h3>
+        <div id="manualCart"><p class="muted">Belum ada menu dipilih.</p></div>
+        <div class="price" id="manualTotal">Total: Rp0</div>
+        <div class="row">
+          <div>
+            <label>Metode Pembayaran</label>
+            <select id="manualPayment">
+              <option value="TUNAI">Tunai</option>
+              <option value="QRIS">QRIS</option>
+              <option value="TRANSFER">Transfer</option>
+            </select>
+          </div>
+          <div>
+            <label>Status Pembayaran</label>
+            <select id="manualPaid">
+              <option value="SUDAH DIBAYAR">Sudah dibayar</option>
+              <option value="BELUM DIBAYAR">Belum dibayar</option>
+            </select>
+          </div>
+        </div>
+        <label>Catatan (opsional)</label>
+        <input id="manualNotes" placeholder="Contoh: makan di tempat / bungkus">
+        <button class="gold" onclick="saveManualOrder()">SIMPAN PESANAN TOKO</button>
+        <button onclick="clearManualCart()">KOSONGKAN KERANJANG</button>
+      </div>
+      <hr>
+      <h3>Daftar Pesanan Masuk</h3>
       <p class="muted">Pesanan pelanggan dari website AYAM BAWANG UMIK.</p>
       <button class="gold" onclick="loadOrders()">MUAT ULANG PESANAN</button>
       <div id="orderList">
@@ -367,7 +415,16 @@ function renderProducts(){
 
   (DATA.produk||[]).forEach(p=>{
     const div=document.createElement('div');
-    div.className='item';
+    div.className='item product-list-row';
+
+    const img=document.createElement('img');
+    img.src=p.foto_url||'';
+    img.alt=p.nama_produk||'Foto produk';
+    img.onerror=function(){this.style.display='none';};
+
+    const content=document.createElement('div');
+    content.style.flex='1';
+    content.style.minWidth='0';
 
     const name=document.createElement('strong');
     name.textContent=p.nama_produk||'Tanpa nama';
@@ -380,9 +437,11 @@ function renderProducts(){
     edit.textContent='EDIT';
     edit.onclick=()=>editProduct(p);
 
-    div.append(name,detail,edit);
+    content.append(name,detail,edit);
+    div.append(img,content);
     list.appendChild(div);
   });
+  renderManualProducts();
 }
 
 function renderCategories(){
@@ -560,6 +619,123 @@ function refreshData(){
     renderAll();
   }).withFailureHandler(err=>alert(err.message))
     .adminGetData(PIN);
+}
+
+/* KASIR / PESANAN MANUAL */
+let MANUAL_CART=[];
+
+function renderManualProducts(){
+  const grid=document.getElementById('manualProductGrid');
+  if(!grid)return;
+  grid.innerHTML='';
+  const products=(DATA.produk||[]).filter(p=>String(p.tersedia||'YA').toUpperCase()==='YA');
+  if(!products.length){grid.innerHTML='<p class="muted">Belum ada produk yang tersedia.</p>';return;}
+  products.forEach(p=>{
+    const card=document.createElement('div');
+    card.className='admin-product-card';
+    const img=document.createElement('img');
+    img.src=p.foto_url||'';
+    img.alt=p.nama_produk||'Foto produk';
+    img.onerror=function(){this.style.display='none';};
+    const meta=document.createElement('div');
+    meta.className='product-meta';
+    const name=document.createElement('strong');
+    name.textContent=p.nama_produk||'Tanpa nama';
+    const price=document.createElement('div');
+    price.className='muted';
+    price.textContent=money(p.harga);
+    const add=document.createElement('button');
+    add.className='gold';
+    add.textContent='+ TAMBAH';
+    add.onclick=()=>addManualProduct(p.id);
+    meta.append(name,price,add);
+    card.append(img,meta);
+    grid.appendChild(card);
+  });
+}
+
+function addManualProduct(productId){
+  const product=(DATA.produk||[]).find(p=>String(p.id)===String(productId));
+  if(!product)return;
+  const existing=MANUAL_CART.find(x=>String(x.id)===String(productId));
+  if(existing) existing.qty++;
+  else MANUAL_CART.push({id:String(product.id),name:product.nama_produk,price:Number(product.harga||0),qty:1});
+  renderManualCart();
+}
+
+function changeManualQty(productId,delta){
+  const item=MANUAL_CART.find(x=>String(x.id)===String(productId));
+  if(!item)return;
+  item.qty+=delta;
+  if(item.qty<=0)MANUAL_CART=MANUAL_CART.filter(x=>String(x.id)!==String(productId));
+  renderManualCart();
+}
+
+function renderManualCart(){
+  const box=document.getElementById('manualCart');
+  const totalEl=document.getElementById('manualTotal');
+  if(!box||!totalEl)return;
+  box.innerHTML='';
+  if(!MANUAL_CART.length){
+    box.innerHTML='<p class="muted">Belum ada menu dipilih.</p>';
+    totalEl.textContent='Total: Rp0';
+    return;
+  }
+  let total=0;
+  MANUAL_CART.forEach(item=>{
+    const row=document.createElement('div');
+    row.className='manual-cart-row';
+    const details=document.createElement('div');
+    const name=document.createElement('strong');
+    name.textContent=item.name;
+    const subtotal=document.createElement('div');
+    subtotal.className='muted';
+    subtotal.textContent=money(item.price)+' × '+item.qty+' = '+money(item.price*item.qty);
+    details.append(name,subtotal);
+    const controls=document.createElement('div');
+    controls.className='qty-controls';
+    const minus=document.createElement('button');
+    minus.textContent='−';
+    minus.onclick=()=>changeManualQty(item.id,-1);
+    const qty=document.createElement('strong');
+    qty.textContent=item.qty;
+    const plus=document.createElement('button');
+    plus.textContent='+';
+    plus.onclick=()=>changeManualQty(item.id,1);
+    controls.append(minus,qty,plus);
+    row.append(details,controls);
+    box.appendChild(row);
+    total+=item.price*item.qty;
+  });
+  totalEl.textContent='Total: '+money(total);
+}
+
+function clearManualCart(){
+  MANUAL_CART=[];
+  renderManualCart();
+}
+
+function saveManualOrder(){
+  if(!MANUAL_CART.length){alert('Pilih minimal satu menu.');return;}
+  const data={
+    customer:document.getElementById('manualCustomer').value.trim()||'Pelanggan Toko',
+    payment:document.getElementById('manualPayment').value,
+    paid_status:document.getElementById('manualPaid').value,
+    notes:document.getElementById('manualNotes').value.trim(),
+    items:MANUAL_CART.map(item=>({productId:item.id,name:item.name,basePrice:item.price,price:item.price,qty:item.qty,options:[]})),
+    subtotal:MANUAL_CART.reduce((sum,item)=>sum+item.price*item.qty,0)
+  };
+  if(!confirm('Simpan pesanan toko sebesar '+money(data.subtotal)+'?'))return;
+  google.script.run
+    .withSuccessHandler(result=>{
+      MANUAL_CART=[];
+      renderManualCart();
+      document.getElementById('manualNotes').value='';
+      message('Pesanan toko berhasil dibuat: '+result.order_id);
+      loadOrders();
+    })
+    .withFailureHandler(err=>alert('Gagal membuat pesanan toko: '+(err.message||String(err))))
+    .adminSaveManualOrder(PIN,data);
 }
 
 /* PESANAN */
