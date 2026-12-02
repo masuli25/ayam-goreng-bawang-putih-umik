@@ -731,6 +731,83 @@ function adminGetSalesReport(pin, filters) {
   };
 }
 
+
+/* PENGHASILAN MANUAL GRABFOOD & SHOPEEFOOD */
+const PLATFORM_REVENUE_SHEET = 'PENDAPATAN_PLATFORM';
+
+function ensurePlatformRevenueSheet_() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(PLATFORM_REVENUE_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(PLATFORM_REVENUE_SHEET);
+    sheet.appendRow(['id', 'tanggal', 'platform', 'penghasilan_bersih', 'catatan', 'created_at']);
+    sheet.setFrozenRows(1);
+    sheet.getRange('B:B').setNumberFormat('yyyy-mm-dd');
+    sheet.getRange('D:D').setNumberFormat('"Rp" #,##0');
+  }
+  return sheet;
+}
+
+function adminSavePlatformRevenue(pin, data) {
+  cekPIN(pin);
+  data = data || {};
+  const date = String(data.tanggal || '').trim();
+  const platform = String(data.platform || '').trim();
+  const amount = Number(data.penghasilan_bersih || 0);
+  const note = String(data.catatan || '').trim().substring(0, 250);
+
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('Tanggal penghasilan tidak valid.');
+  if (['GrabFood', 'ShopeeFood'].indexOf(platform) === -1) throw new Error('Pilih GrabFood atau ShopeeFood.');
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Penghasilan bersih harus berupa angka lebih dari 0.');
+
+  const sheet = ensurePlatformRevenueSheet_();
+  const id = 'PLAT-' + Utilities.getUuid().slice(0, 8).toUpperCase();
+  sheet.appendRow([id, date, platform, amount, note, new Date()]);
+  return { success: true, id: id, message: 'Penghasilan platform berhasil disimpan.' };
+}
+
+function adminGetPlatformRevenue(pin, filters) {
+  cekPIN(pin);
+  filters = filters || {};
+  const startDate = String(filters.startDate || '').trim();
+  const endDate = String(filters.endDate || '').trim();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate) ||
+      !/^\\d{4}-\\d{2}-\\d{2}$/.test(endDate) || startDate > endDate) {
+    throw new Error('Rentang tanggal laporan platform tidak valid.');
+  }
+
+  const sheet = ensurePlatformRevenueSheet_();
+  if (sheet.getLastRow() < 2) return { entries: [], grabFood: 0, shopeeFood: 0, total: 0 };
+
+  const rows = sheet.getDataRange().getValues().slice(1);
+  const entries = [];
+  let grabFood = 0;
+  let shopeeFood = 0;
+
+  rows.forEach(row => {
+    const dateValue = row[1];
+    const date = dateValue instanceof Date
+      ? Utilities.formatDate(dateValue, 'Asia/Jakarta', 'yyyy-MM-dd')
+      : String(dateValue || '').slice(0, 10);
+    if (date < startDate || date > endDate) return;
+
+    const platform = String(row[2] || '');
+    const amount = Number(row[3] || 0);
+    if (platform === 'GrabFood') grabFood += amount;
+    if (platform === 'ShopeeFood') shopeeFood += amount;
+    entries.push({
+      id: String(row[0] || ''),
+      tanggal: date,
+      platform: platform,
+      penghasilan_bersih: amount,
+      catatan: String(row[4] || '')
+    });
+  });
+
+  entries.sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+  return { entries: entries, grabFood: grabFood, shopeeFood: shopeeFood, total: grabFood + shopeeFood };
+}
+
 function parseUMIKItems_(raw) {
   if (Array.isArray(raw)) return raw;
   try {
