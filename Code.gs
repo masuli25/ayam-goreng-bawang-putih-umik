@@ -1,6 +1,6 @@
 
 const SPREADSHEET_ID = '1nqqVCMxU4zD1rPjdBzIJON92ZnGlFil2';
-const ADMIN_PIN = '111225';
+const ADMIN_PIN = '456456';
 
 
 function doGet(e) {
