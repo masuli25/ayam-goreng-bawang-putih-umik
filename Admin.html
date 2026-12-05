@@ -42,14 +42,6 @@
     .manual-option-modal .row button{flex:1}
     @keyframes manualModalIn{from{transform:translateY(18px);opacity:.7}to{transform:translateY(0);opacity:1}}
     @media(min-width:620px){.manual-option-shade{align-items:center}.manual-option-modal{border-radius:16px}}
-    .receipt-preview{width:100%;max-width:300px;margin:10px auto;padding:16px 13px;background:#fff;border:1px dashed #aaa;color:#111;font-family:monospace;font-size:12px;line-height:1.45;box-shadow:0 2px 10px #0000000c;overflow-wrap:anywhere}
-    .receipt-preview .center{text-align:center}
-    .receipt-preview .receipt-line{display:flex;justify-content:space-between;gap:8px}
-    .receipt-preview .receipt-rule{border-top:1px dashed #333;margin:8px 0}
-    .receipt-preview .receipt-item{margin:7px 0}
-    .receipt-preview .muted{font-size:10px;color:#555}
-    .order-receipt-preview{max-width:320px;margin:10px auto;padding:10px;background:#f7f7f7;border:1px solid #e5e5e5;border-radius:10px;text-align:center}
-    .order-receipt-preview img{display:block;width:100%;height:auto;background:#fff;border:1px dashed #aaa}
 
     .qty-controls{display:flex;align-items:center;gap:5px}
     .qty-controls button{padding:7px 10px;margin:0}
@@ -183,10 +175,6 @@
           <button class="green" onclick="updateOrderStatus('SELESAI')">SELESAI</button>
         </div>
         <hr>
-        <h3>Pratinjau Struk 58 mm</h3>
-        <p class="muted">Periksa isi struk terlebih dahulu. Jika ongkos kirim diubah, muat ulang pratinjau sebelum mencetak.</p>
-        <button class="gold" type="button" onclick="previewOrderReceipt()">MUAT / PERBARUI PRATINJAU</button>
-        <div id="orderReceiptPreview" class="order-receipt-preview"><p class="muted">Memuat pratinjau struk...</p></div>
         <button class="red" onclick="printReceipt()">CETAK STRUK 58 MM</button>
       </div>
     </div>
@@ -225,9 +213,6 @@
       <button class="gold" onclick="saveManualOrder()">SIMPAN TRANSAKSI</button>
       <button onclick="clearManualCart()">KOSONGKAN KERANJANG</button>
       <hr>
-      <h3>Pratinjau Struk 58 mm</h3>
-      <p class="muted">Pratinjau mengikuti isi keranjang. Setelah transaksi disimpan, tombol cetak akan aktif.</p>
-      <div id="kasirReceiptPreview" class="receipt-preview"></div>
       <button id="kasirPrintButton" class="red hidden" onclick="printReceipt()">CETAK STRUK 58 MM</button>
     </div>
 
@@ -367,6 +352,7 @@ let DATA = {};
 let ORDERS = [];
 let SELECTED_ORDER = null;
 let ORDER_PAGE = 1;
+let SELECTED_ORDER_IDS = new Set();
 const ORDER_PAGE_SIZE = 5;
 let SALES_REPORT = null;
 
@@ -745,38 +731,9 @@ function renderManualCart(){
     const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeManualQty(item.key,1);
     controls.append(minus,qty,plus);row.append(details,controls);box.appendChild(row);total+=unit*item.qty;
   });
-  totalEl.textContent='Total: '+money(total);renderKasirReceiptPreview();
+  totalEl.textContent='Total: '+money(total);
 }
 function clearManualCart(){MANUAL_CART=[];MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton').classList.add('hidden');renderManualCart();}
-function renderKasirReceiptPreview(order){
-  const preview=document.getElementById('kasirReceiptPreview');if(!preview)return;
-  const saved=order||MANUAL_SAVED_ORDER,items=saved?saved.items:MANUAL_CART;
-  const subtotal=saved?Number(saved.subtotal||0):MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*Number(x.qty||0),0);
-  const customer=saved?saved.customer:(document.getElementById('manualCustomer')?.value||'Pelanggan Toko');
-  const orderId=saved?saved.order_id:'PRATINJAU';
-  const payment=saved?saved.payment:(document.getElementById('manualPayment')?.value||'TUNAI');
-  const notes=saved?saved.notes:(document.getElementById('manualNotes')?.value||'');
-  const date=saved?saved.created_at:new Date().toLocaleString('id-ID');
-  let html='<div class="center"><strong>'+escapeHTML(document.getElementById('receiptTitle')?.value||'AYAM GORENG BAWANG PUTIH UMIK')+'</strong>';
-  if(document.getElementById('receiptHeader')?.value)html+='<div>'+escapeHTML(document.getElementById('receiptHeader').value)+'</div>';
-  html+='<div class="receipt-rule"></div><strong>STRUK PENJUALAN</strong></div>';
-  html+='<div>No: '+escapeHTML(orderId)+'</div><div>'+escapeHTML(date)+'</div><div>Pelanggan: '+escapeHTML(customer)+'</div><div>Metode: DATANG LANGSUNG</div><div class="receipt-rule"></div>';
-  (items||[]).forEach(item=>{
-    const unit=Number(item.basePrice||0)+(item.options||[]).reduce((s,x)=>s+Number(x.price||0),0);
-    html+='<div class="receipt-item"><strong>'+escapeHTML((item.personName?item.personName+' — ':'')+item.name)+'</strong>';
-    html+='<div>'+Number(item.qty||0)+' × '+money(unit)+' <span style="float:right">'+money(unit*Number(item.qty||0))+'</span></div>';
-    (item.options||[]).forEach(x=>html+='<div class="muted">'+escapeHTML(x.group+': '+x.name)+'</div>');
-    html+='</div>';
-  });
-  html+='<div class="receipt-rule"></div><div class="receipt-line"><span>Subtotal</span><strong>'+money(subtotal)+'</strong></div>';
-  html+='<div class="receipt-line"><span>Ongkir</span><span>Rp0</span></div>';
-  html+='<div class="receipt-line" style="font-size:15px;margin-top:7px"><strong>TOTAL</strong><strong>'+money(subtotal)+'</strong></div>';
-  html+='<div class="receipt-rule"></div><div>Pembayaran: '+escapeHTML(payment)+'</div>';
-  if(saved&&String(saved.notes||'').includes('BELUM DIBAYAR'))html+='<div>Status: BELUM DIBAYAR</div>';
-  if(notes)html+='<div>Catatan: '+escapeHTML(notes)+'</div>';
-  html+='<div class="receipt-rule"></div><div class="center">'+escapeHTML(document.getElementById('receiptFooter')?.value||'TERIMA KASIH SUDAH MEMESAN')+'</div><div class="center">AYAM BAWANG UMIK</div>';
-  preview.innerHTML=html;
-}
 function saveManualOrder(){
   if(!MANUAL_CART.length){alert('Pilih minimal satu menu.');return;}
   const data={customer:document.getElementById('manualCustomer').value.trim()||'Pelanggan Toko',payment:document.getElementById('manualPayment').value,paid_status:document.getElementById('manualPaid').value,notes:document.getElementById('manualNotes').value.trim(),items:MANUAL_CART.map(x=>({productId:x.productId,qty:x.qty,options:x.options,personName:x.personName})),subtotal:MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*x.qty,0)};
@@ -784,13 +741,13 @@ function saveManualOrder(){
   google.script.run.withSuccessHandler(result=>{
     const now=new Date();
     const order={order_id:result.order_id,created_at:now.toLocaleString('id-ID'),customer:data.customer,phone:'',service:'DATANG LANGSUNG',order_time:now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),address:'Pembelian langsung di toko',payment:data.payment,notes:data.paid_status+(data.notes?' • '+data.notes:''),items:result.items||[],subtotal:result.total,shipping_fee:0,total:result.total,status:'BARU'};
-    MANUAL_SAVED_ORDER=order;SELECTED_ORDER=order;renderKasirReceiptPreview(order);
+    MANUAL_SAVED_ORDER=order;SELECTED_ORDER=order;
     document.getElementById('kasirPrintButton').classList.remove('hidden');
     message('Transaksi tersimpan: '+result.order_id+'. Struk siap dicetak.');loadOrders();
   }).withFailureHandler(err=>alert('Gagal menyimpan transaksi: '+(err.message||String(err)))).adminSaveManualOrder(PIN,data);
 }
-document.addEventListener('input',function(e){if(e.target&&['manualCustomer','manualNotes'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');renderKasirReceiptPreview();}});
-document.addEventListener('change',function(e){if(e.target&&['manualPayment','manualPaid'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');renderKasirReceiptPreview();}});
+document.addEventListener('input',function(e){if(e.target&&['manualCustomer','manualNotes'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');}});
+document.addEventListener('change',function(e){if(e.target&&['manualPayment','manualPaid'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');}});
 
 /* PESANAN */
 function loadOrders(){
@@ -829,45 +786,81 @@ function renderOrders(){
 
   if (ORDERS.length === 0) {
     ORDER_PAGE = 1;
+    SELECTED_ORDER_IDS.clear();
     list.textContent = 'Belum ada pesanan masuk.';
     return;
   }
 
   const totalPages = Math.ceil(ORDERS.length / ORDER_PAGE_SIZE);
-
   if (ORDER_PAGE > totalPages) ORDER_PAGE = totalPages;
   if (ORDER_PAGE < 1) ORDER_PAGE = 1;
 
   const start = (ORDER_PAGE - 1) * ORDER_PAGE_SIZE;
   const end = start + ORDER_PAGE_SIZE;
   const pageOrders = ORDERS.slice(start, end);
+  const pendingPageOrders = pageOrders.filter(o => String(o.status || '').toUpperCase() !== 'SELESAI');
 
   const info = document.createElement('div');
   info.className = 'muted';
   info.style.marginBottom = '12px';
-  info.textContent =
-    'Menampilkan ' + (start + 1) + '–' +
-    Math.min(end, ORDERS.length) +
-    ' dari ' + ORDERS.length + ' pesanan';
-
+  info.textContent = 'Menampilkan ' + (start + 1) + '–' +
+    Math.min(end, ORDERS.length) + ' dari ' + ORDERS.length + ' pesanan';
   list.appendChild(info);
+
+  const bulk = document.createElement('div');
+  bulk.className = 'item';
+  bulk.style.background = '#f8f9fb';
+  bulk.style.marginBottom = '14px';
+
+  const selectAllLabel = document.createElement('label');
+  selectAllLabel.style.display = 'flex';
+  selectAllLabel.style.alignItems = 'center';
+  selectAllLabel.style.gap = '8px';
+  selectAllLabel.style.margin = '0 0 8px';
+  const selectAll = document.createElement('input');
+  selectAll.type = 'checkbox';
+  selectAll.style.width = '18px';
+  selectAll.style.height = '18px';
+  selectAll.style.margin = '0';
+  selectAll.checked = pendingPageOrders.length > 0 &&
+    pendingPageOrders.every(o => SELECTED_ORDER_IDS.has(String(o.order_id)));
+  selectAll.disabled = pendingPageOrders.length === 0;
+  selectAll.onchange = () => {
+    pendingPageOrders.forEach(o => {
+      const id = String(o.order_id);
+      if (selectAll.checked) SELECTED_ORDER_IDS.add(id);
+      else SELECTED_ORDER_IDS.delete(id);
+    });
+    renderOrders();
+  };
+  selectAllLabel.append(selectAll, document.createTextNode('Pilih semua pesanan yang belum selesai di halaman ini'));
+  bulk.appendChild(selectAllLabel);
+
+  const count = document.createElement('div');
+  count.className = 'muted';
+  count.style.marginBottom = '8px';
+  count.textContent = SELECTED_ORDER_IDS.size + ' pesanan dipilih';
+  bulk.appendChild(count);
+
+  const completeButton = document.createElement('button');
+  completeButton.className = 'green';
+  completeButton.textContent = 'SELESAIKAN PESANAN TERPILIH';
+  completeButton.disabled = SELECTED_ORDER_IDS.size === 0;
+  completeButton.onclick = completeSelectedOrders;
+  bulk.appendChild(completeButton);
+  list.appendChild(bulk);
 
   pageOrders.forEach(order => {
     const div = document.createElement('div');
     div.className = 'item';
 
     const title = document.createElement('strong');
-    title.textContent =
-      (order.order_id || 'Tanpa ID') +
-      ' • ' +
+    title.textContent = (order.order_id || 'Tanpa ID') + ' • ' +
       (order.customer || 'Tanpa nama');
 
     const detail = document.createElement('div');
     detail.className = 'muted';
-    detail.textContent =
-      (order.created_at || '') +
-      ' • ' +
-      money(Number(order.total || 0));
+    detail.textContent = (order.created_at || '') + ' • ' + money(Number(order.total || 0));
 
     const status = document.createElement('span');
     status.className = 'status';
@@ -878,6 +871,28 @@ function renderOrders(){
     actions.style.gap = '8px';
     actions.style.marginTop = '10px';
     actions.style.flexWrap = 'wrap';
+
+    if (String(order.status || '').toUpperCase() !== 'SELESAI') {
+      const selectLabel = document.createElement('label');
+      selectLabel.style.display = 'flex';
+      selectLabel.style.alignItems = 'center';
+      selectLabel.style.gap = '7px';
+      selectLabel.style.margin = '0 8px 0 0';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.style.width = '18px';
+      checkbox.style.height = '18px';
+      checkbox.style.margin = '0';
+      checkbox.checked = SELECTED_ORDER_IDS.has(String(order.order_id));
+      checkbox.onchange = () => {
+        const id = String(order.order_id);
+        if (checkbox.checked) SELECTED_ORDER_IDS.add(id);
+        else SELECTED_ORDER_IDS.delete(id);
+        renderOrders();
+      };
+      selectLabel.append(checkbox, document.createTextNode('Pilih'));
+      actions.appendChild(selectLabel);
+    }
 
     const buttonDetail = document.createElement('button');
     buttonDetail.className = 'gold';
@@ -896,7 +911,6 @@ function renderOrders(){
     list.appendChild(div);
   });
 
-  // Navigasi halaman
   if (totalPages > 1) {
     const nav = document.createElement('div');
     nav.style.display = 'flex';
@@ -916,35 +930,37 @@ function renderOrders(){
       btn.style.background = active ? '#0066ff' : '#ffffff';
       btn.style.color = active ? '#ffffff' : '#0066ff';
       btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
-
-      btn.onclick = () => {
-        ORDER_PAGE = page;
-        renderOrders();
-      };
-
+      btn.onclick = () => { ORDER_PAGE = page; renderOrders(); };
       nav.appendChild(btn);
     }
 
     addPageButton('‹', ORDER_PAGE - 1, false, ORDER_PAGE === 1);
-
     for (let i = 1; i <= totalPages; i++) {
-      addPageButton(
-        String(i),
-        i,
-        i === ORDER_PAGE,
-        false
-      );
+      addPageButton(String(i), i, i === ORDER_PAGE, false);
     }
-
-    addPageButton(
-      '›',
-      ORDER_PAGE + 1,
-      false,
-      ORDER_PAGE === totalPages
-    );
-
+    addPageButton('›', ORDER_PAGE + 1, false, ORDER_PAGE === totalPages);
     list.appendChild(nav);
   }
+}
+
+function completeSelectedOrders(){
+  const ids = Array.from(SELECTED_ORDER_IDS);
+  if (!ids.length) {
+    alert('Pilih minimal satu pesanan.');
+    return;
+  }
+  if (!confirm('Tandai ' + ids.length + ' pesanan terpilih sebagai SELESAI?')) return;
+
+  google.script.run
+    .withSuccessHandler(result => {
+      SELECTED_ORDER_IDS.clear();
+      message((result && result.message) || 'Pesanan terpilih berhasil diselesaikan.');
+      loadOrders();
+    })
+    .withFailureHandler(err => {
+      alert('Gagal menyelesaikan pesanan: ' + (err.message || String(err)));
+    })
+    .adminCompleteOrdersBulk(PIN, ids);
 }
 
 function deleteOrder(orderId){
@@ -1059,7 +1075,6 @@ function openOrder(id){
   updateTotalPreview();
 
   document.getElementById('orderDetail').classList.remove('hidden');
-  previewOrderReceipt();
   document.getElementById('orderDetail').scrollIntoView({
     behavior:'smooth'
   });
@@ -1184,20 +1199,6 @@ function escapeHTML(value){
 
 
 
-function previewOrderReceipt(){
-  if(!SELECTED_ORDER)return;
-  const preview=document.getElementById('orderReceiptPreview');
-  preview.innerHTML='<p class="muted">Membuat pratinjau struk...</p>';
-  google.script.run
-    .withSuccessHandler(function(settings){
-      renderReceipt(SELECTED_ORDER, settings || {}, true);
-    })
-    .withFailureHandler(function(err){
-      preview.innerHTML='<p class="muted">Gagal memuat pengaturan struk: '+escapeHTML(err.message||String(err))+'</p>';
-    })
-    .adminGetReceiptSettings(PIN);
-}
-
 function printReceipt(){
   if(!SELECTED_ORDER){
     alert('Pilih pesanan terlebih dahulu.');
@@ -1222,7 +1223,7 @@ function printReceipt(){
     .adminGetReceiptSettings(PIN);
 }
 
-function renderReceipt(order, settings, previewOnly){
+function renderReceipt(order, settings){
   settings = settings || {};
 
   // Nama properti harus sama dengan data dari adminGetReceiptSettings().
@@ -1589,23 +1590,6 @@ pair('ORDER', '#' + shortOrderId);
       return;
     }
 
-    if(previewOnly){
-      const preview=document.getElementById('orderReceiptPreview');
-      if(preview){
-        preview.innerHTML='';
-        const image=document.createElement('img');
-        image.src=dataUrl;
-        image.alt='Pratinjau struk pesanan 58 mm';
-        preview.appendChild(image);
-        const note=document.createElement('p');
-        note.className='muted';
-        note.textContent='Pratinjau struk berhasil dibuat. Periksa sebelum mencetak.';
-        preview.appendChild(note);
-      }
-      message('Pratinjau struk berhasil diperbarui.');
-      return;
-    }
-
     message(
       'MENGIRIM STRUK (' +
       Math.round(dataUrl.length * 0.75 / 1024) +
@@ -1798,6 +1782,7 @@ function logout(){
   DATA={};
   ORDERS=[];
   SELECTED_ORDER=null;
+  SELECTED_ORDER_IDS.clear();
 
   document.getElementById('pin').value='';
   document.getElementById('dashboard').classList.add('hidden');
