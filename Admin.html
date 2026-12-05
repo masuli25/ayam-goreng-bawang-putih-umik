@@ -183,8 +183,8 @@
     <div id="tab-kasir" class="card hidden">
       <h3>Kasir Toko</h3>
       <p class="muted">Buat transaksi untuk pelanggan yang datang langsung. Pilih menu dan varian ayam, sambal, atau tambahan sesuai pilihan pelanggan.</p>
-      <label>Nama Pelanggan (opsional)</label>
-      <input id="manualCustomer" placeholder="Nama pelanggan" value="Pelanggan Toko">
+      <label>Nama Pelanggan <span style="color:#b42318">*</span></label>
+      <input id="manualCustomer" placeholder="Wajib diisi — nama pelanggan toko" maxlength="80" required>
       <label>Pilih Menu</label>
       <div id="manualProductGrid" class="product-admin-grid"></div>
       <div id="manualOptionShade" class="manual-option-shade hidden" onclick="handleManualOptionShadeClick(event)">
@@ -735,8 +735,11 @@ function renderManualCart(){
 }
 function clearManualCart(){MANUAL_CART=[];MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton').classList.add('hidden');renderManualCart();}
 function saveManualOrder(){
+  const customerInput=document.getElementById('manualCustomer');
+  const customerName=customerInput.value.trim();
+  if(!customerName){alert('Nama pelanggan wajib diisi sebelum menyimpan transaksi.');customerInput.focus();return;}
   if(!MANUAL_CART.length){alert('Pilih minimal satu menu.');return;}
-  const data={customer:document.getElementById('manualCustomer').value.trim()||'Pelanggan Toko',payment:document.getElementById('manualPayment').value,paid_status:document.getElementById('manualPaid').value,notes:document.getElementById('manualNotes').value.trim(),items:MANUAL_CART.map(x=>({productId:x.productId,qty:x.qty,options:x.options,personName:x.personName})),subtotal:MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*x.qty,0)};
+  const data={customer:customerName,payment:document.getElementById('manualPayment').value,paid_status:document.getElementById('manualPaid').value,notes:document.getElementById('manualNotes').value.trim(),items:MANUAL_CART.map(x=>({productId:x.productId,qty:x.qty,options:x.options,personName:x.personName})),subtotal:MANUAL_CART.reduce((s,x)=>s+manualUnitPrice(x)*x.qty,0)};
   if(!confirm('Simpan transaksi toko sebesar '+money(data.subtotal)+'?'))return;
   google.script.run.withSuccessHandler(result=>{
     const now=new Date();
