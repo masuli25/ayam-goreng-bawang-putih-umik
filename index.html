@@ -13,7 +13,6 @@ header{background:var(--utama);color:#fff;padding:22px 18px 28px;text-align:cent
 .brand{font-size:13px;font-weight:900;letter-spacing:2px;color:var(--aksen)}
 header h1{font-size:30px;line-height:1.08;margin:10px 0 7px}
 header p{margin:0;color:#ddd;font-size:14px}
-.hero{max-width:850px;margin:16px auto 0;padding:0 15px}
 .promo-carousel{max-width:850px;margin:14px auto 0;padding:0 15px}
 .promo-frame{position:relative;overflow:hidden;border-radius:16px;background:#eee;aspect-ratio:8/3}
 .promo-track{display:flex;height:100%;transition:transform .55s ease}
@@ -24,9 +23,6 @@ header p{margin:0;color:#ddd;font-size:14px}
 .promo-dot{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:#c9c3b8}
 .promo-dot.active{width:20px;border-radius:8px;background:var(--utama)}
 @media(max-width:480px){.promo-carousel{padding:0 15px}.promo-frame{border-radius:12px}}
-.heroBox{background:#191919;color:white;border-radius:18px;padding:24px;min-height:145px;display:flex;align-items:center;justify-content:space-between;gap:15px;background-size:cover;background-position:center}
-.heroBox h2{font-size:23px;margin:0 0 8px}.heroBox p{font-size:13px;line-height:1.5;color:#eee;margin:0;max-width:470px}
-.heroIcon{font-size:65px}
 main{max-width:850px;margin:20px auto;padding:0 15px 125px}
 .notice{display:none;padding:11px 13px;border-radius:10px;background:#fff0c7;color:#59420a;font-size:13px;line-height:1.5;margin:12px 0}
 .status{display:inline-block;margin-top:12px;padding:6px 12px;border-radius:20px;background:#e4f4e8;color:#176b32;font-size:12px;font-weight:bold}
@@ -62,7 +58,7 @@ footer strong{color:var(--aksen)}
 .sticky{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--garis);padding:10px 15px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:5}
 .sticky b{font-size:13px}.sticky span{font-size:11px;color:#777}.sticky button{border:0;border-radius:9px;padding:12px 15px;background:var(--aksen);font-weight:900}
 .loading{text-align:center;padding:35px 10px;color:#777;font-size:13px}
-@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}header h1{font-size:38px}.heroBox{padding:30px 34px}}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}header h1{font-size:38px}}
 .modalShade{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-end;justify-content:center;padding:12px}.modalShade.show{display:flex}.optionModal{background:white;width:100%;max-width:520px;border-radius:18px;padding:20px;max-height:88vh;overflow:auto}.optionModal h3{margin:0 0 6px;font-size:19px}.optionModal p{font-size:12px;color:#777;margin:0 0 15px}.optionGroup{margin:15px 0}.optionGroup label{margin:0 0 7px}.optionGroup select{margin-top:7px}.personNameField{margin-top:15px}.optionActions{display:flex;gap:9px;margin-top:18px}.optionActions button{flex:1;padding:13px;border:0;border-radius:10px;font-weight:bold}.cancelOption{background:#eee}.confirmOption{background:var(--aksen)}</style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
@@ -222,13 +218,9 @@ function applySettings(){
   document.getElementById("footerName").textContent=name;
   document.getElementById("headline").textContent=setting("judul_banner","GURIHNYA BIKIN NAGIH!");
   document.getElementById("tagline").textContent=setting("subjudul_banner","Ayam Goreng Bawang Putih • Pesan online, praktis & mudah");
-  document.getElementById("heroTitle").textContent=setting("judul_banner","Selamat Datang di UMIK");
-  document.getElementById("heroSubtitle").textContent=setting("subjudul_banner","Pilih menu favoritmu dan pesan langsung melalui WhatsApp kami.");
   document.getElementById("footerAddress").textContent=setting("alamat_toko","");
   const logo=setting("logo_url","");
   if(logo){const img=document.getElementById("logo");img.src=logo;img.style.display="block";}
-  const banner=setting("banner_url","");
-  if(banner)document.getElementById("heroBox").style.backgroundImage="linear-gradient(90deg,#111d,#1118),url('"+banner.replace(/'/g,"%27")+"')";
   const colors={"--utama":setting("warna_utama","#171717"),"--aksen":setting("warna_aksen","#d6a928"),"--latar":setting("warna_latar","#fffaf0"),"--teks":setting("warna_teks","#171717")};
   Object.keys(colors).forEach(k=>document.documentElement.style.setProperty(k,colors[k]));
   const announcement=setting("pengumuman","");
