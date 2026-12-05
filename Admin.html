@@ -334,9 +334,10 @@
 
       <label>Ukuran Huruf</label>
       <select id="receiptFont">
-        <option value="small">Kecil</option>
-        <option value="normal" selected>Normal</option>
-        <option value="large">Besar</option>
+        <option value="small">Kecil (18 px)</option>
+        <option value="normal" selected>Normal (20 px)</option>
+        <option value="large">Besar (22 px)</option>
+        <option value="xlarge">Sangat Besar (24 px)</option>
       </select>
 
       <button class="gold" onclick="saveReceiptSettings()">SIMPAN PENGATURAN STRUK</button>
@@ -1243,8 +1244,10 @@ function renderReceipt(order, settings){
     : String(settings.receiptFooter);
 
   var font = settings.receiptFont || 'normal';
-  var fontSize = font === 'large' ? 20 :
-                 font === 'small' ? 18 : 16;
+  // Ukuran dasar diperbesar agar struk 58 mm lebih mudah dibaca.
+  var fontSize = font === 'xlarge' ? 24 :
+                 font === 'large' ? 22 :
+                 font === 'small' ? 18 : 20;
 
   var titleSize = Math.round(fontSize * 1.5);
   var sectionSize = Math.round(fontSize * 1.15);
