@@ -1434,6 +1434,7 @@ pair('ORDER', '#' + shortOrderId);
 
   // DAFTAR PESANAN
   addText('DAFTAR PESANAN', sectionSize, true);
+  y += 10; // Jarak di bawah judul daftar pesanan
 
   (order.items || []).forEach(function(item){
 
@@ -1517,18 +1518,21 @@ pair('ORDER', '#' + shortOrderId);
     });
 
     // POSISI BERIKUTNYA MENGIKUTI BAGIAN YANG LEBIH TINGGI
-    y += Math.max(boxHeight, lines.length * textLineHeight) + 5;
+    y += Math.max(boxHeight, lines.length * textLineHeight) + 10; // Jarak nama menu ke rincian berikutnya
 
     // PILIHAN SAMBAL DAN TAMBAHAN
     (item.options || []).forEach(function(option){
       addText(
         (option.group || '') + ': ' + (option.name || ''),
         fontSize,
-        false
+        false,
+        undefined,
+        5
       );
     });
 
     // HARGA MENU
+    y += 5; // Jarak sebelum baris harga
     pair(
       'Harga',
       money(unitPrice * qty),
