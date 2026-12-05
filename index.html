@@ -14,6 +14,16 @@ header{background:var(--utama);color:#fff;padding:22px 18px 28px;text-align:cent
 header h1{font-size:30px;line-height:1.08;margin:10px 0 7px}
 header p{margin:0;color:#ddd;font-size:14px}
 .hero{max-width:850px;margin:16px auto 0;padding:0 15px}
+.promo-carousel{max-width:850px;margin:14px auto 0;padding:0 15px}
+.promo-frame{position:relative;overflow:hidden;border-radius:16px;background:#eee;aspect-ratio:8/3}
+.promo-track{display:flex;height:100%;transition:transform .55s ease}
+.promo-slide{flex:0 0 100%;width:100%;height:100%;object-fit:cover;display:block}
+.promo-arrow{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:50%;background:#17171799;color:#fff;font-size:22px;cursor:pointer}
+.promo-prev{left:10px}.promo-next{right:10px}
+.promo-dots{display:flex;justify-content:center;gap:7px;padding-top:9px}
+.promo-dot{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:#c9c3b8}
+.promo-dot.active{width:20px;border-radius:8px;background:var(--utama)}
+@media(max-width:480px){.promo-carousel{padding:0 15px}.promo-frame{border-radius:12px}}
 .heroBox{background:#191919;color:white;border-radius:18px;padding:24px;min-height:145px;display:flex;align-items:center;justify-content:space-between;gap:15px;background-size:cover;background-position:center}
 .heroBox h2{font-size:23px;margin:0 0 8px}.heroBox p{font-size:13px;line-height:1.5;color:#eee;margin:0;max-width:470px}
 .heroIcon{font-size:65px}
@@ -76,6 +86,14 @@ footer strong{color:var(--aksen)}
   <div><h2 id="heroTitle">Selamat Datang di UMIK</h2><p id="heroSubtitle">Pilih menu favoritmu dan pesan langsung melalui WhatsApp kami.</p></div>
   <div class="heroIcon" id="heroIcon">🍗</div>
 </div></section>
+<section class="promo-carousel" id="promoCarousel" hidden aria-label="Promosi UMIK">
+  <div class="promo-frame">
+    <div class="promo-track" id="promoTrack"></div>
+    <button class="promo-arrow promo-prev" type="button" aria-label="Promosi sebelumnya" onclick="changePromo(-1)">‹</button>
+    <button class="promo-arrow promo-next" type="button" aria-label="Promosi berikutnya" onclick="changePromo(1)">›</button>
+  </div>
+  <div class="promo-dots" id="promoDots"></div>
+</section>
 <main>
   <div id="announcement" class="notice"></div>
   <h2 class="section">Pilih Menu Favorit</h2>
@@ -123,6 +141,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbyhgeEwHxHg3hhZQpMYlJc2
 const STORE_LOCATION={lat:-6.7406845,lng:111.0273807};
 let deliveryMap=null,deliveryMarker=null,routeLine=null,deliveryPoint=null,routeDistanceKm=null,shippingFee=0,shippingNeedsAdmin=false,routeRequest=0;
 let products=[], categories=[], settings={}, choices=[], cart={}, activeCategory="SEMUA", storeOpen=true, selectedProduct=null;
+let promoSlides=[],promoIndex=0,promoTimer=null;
 const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
 function setting(key,fallback=""){return settings[key] && settings[key].nilai!=="" ? settings[key].nilai : fallback;}
 let loadTimer=null, loadScript=null;
@@ -167,7 +186,39 @@ function showLoadError(msg){
   const b=document.createElement("button");b.className="add";b.textContent="Coba Lagi";b.style.margin="12px auto";b.style.display="block";b.onclick=loadData;
   wrap.append(d,b);
 }
+function renderPromoCarousel(){
+  const section=document.getElementById("promoCarousel");
+  const track=document.getElementById("promoTrack");
+  const dots=document.getElementById("promoDots");
+  if(promoTimer){clearInterval(promoTimer);promoTimer=null;}
+  promoSlides=String(setting("promo_slides","")).split(/[\\n|]+/).map(x=>x.trim()).filter(Boolean);
+  track.innerHTML="";dots.innerHTML="";
+  if(!promoSlides.length){section.hidden=true;return;}
+  section.hidden=false;
+  promoSlides.forEach((url,i)=>{
+    const img=document.createElement("img");
+    img.className="promo-slide";img.src=url;img.alt="Promosi AYAM BAWANG UMIK "+(i+1);
+    img.loading=i===0?"eager":"lazy";
+    img.onerror=()=>{img.style.display="none";};
+    track.appendChild(img);
+    const dot=document.createElement("button");
+    dot.type="button";dot.className="promo-dot"+(i===0?" active":"");
+    dot.setAttribute("aria-label","Lihat promosi "+(i+1));
+    dot.onclick=()=>showPromo(i);dots.appendChild(dot);
+  });
+  const controls=section.querySelectorAll(".promo-arrow");
+  controls.forEach(btn=>btn.style.display=promoSlides.length>1?"block":"none");
+  if(promoSlides.length>1)promoTimer=setInterval(()=>changePromo(1),5000);
+}
+function showPromo(index){
+  if(!promoSlides.length)return;
+  promoIndex=(index+promoSlides.length)%promoSlides.length;
+  document.getElementById("promoTrack").style.transform="translateX(-"+(promoIndex*100)+"%)";
+  document.querySelectorAll(".promo-dot").forEach((dot,i)=>dot.classList.toggle("active",i===promoIndex));
+}
+function changePromo(direction){showPromo(promoIndex+direction);}
 function applySettings(){
+  renderPromoCarousel();
   const name=setting("nama_toko","AYAM BAWANG UMIK");
   document.title=name+" | Pesan Online";
   document.getElementById("brand").textContent=name;
