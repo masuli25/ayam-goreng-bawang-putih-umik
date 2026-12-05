@@ -441,6 +441,64 @@ function adminUpdateOrderStatus(pin, orderId, status) {
   }
 }
 
+function adminCompleteOrdersBulk(pin, orderIds) {
+  cekPIN(pin);
+
+  if (!Array.isArray(orderIds) || orderIds.length === 0) {
+    throw new Error('Pilih minimal satu pesanan.');
+  }
+
+  const ids = [...new Set(orderIds.map(id => String(id || '').trim()).filter(Boolean))];
+  if (!ids.length) throw new Error('ID pesanan tidak valid.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const sheet = ensureOrderSheet();
+    const values = sheet.getDataRange().getValues();
+    if (values.length < 2) throw new Error('Belum ada pesanan.');
+
+    const headers = values[0].map(h => String(h).trim());
+    const idCol = headers.indexOf('order_id');
+    const statusCol = headers.indexOf('status');
+    const completedCol = headers.indexOf('completed_at');
+    if ([idCol, statusCol, completedCol].includes(-1)) {
+      throw new Error('Kolom pesanan tidak lengkap.');
+    }
+
+    const wanted = new Set(ids);
+    const now = new Date();
+    let updated = 0;
+
+    for (let i = 1; i < values.length; i++) {
+      const id = String(values[i][idCol] || '').trim();
+      if (!wanted.has(id)) continue;
+
+      const oldStatus = String(values[i][statusCol] || '').trim().toUpperCase();
+      if (oldStatus === 'SELESAI') continue;
+
+      sheet.getRange(i + 1, statusCol + 1).setValue('SELESAI');
+      sheet.getRange(i + 1, completedCol + 1)
+        .setValue(now)
+        .setNumberFormat('dd/MM/yyyy HH:mm:ss');
+      updated++;
+    }
+
+    if (updated === 0) {
+      throw new Error('Tidak ada pesanan terpilih yang perlu diselesaikan.');
+    }
+
+    return {
+      success: true,
+      updated: updated,
+      message: updated + ' pesanan berhasil ditandai SELESAI.'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function adminGetOrders(pin) {
   cekPIN(pin);
 
