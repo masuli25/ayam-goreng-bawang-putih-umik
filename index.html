@@ -191,7 +191,7 @@ function renderPromoCarousel(){
   const track=document.getElementById("promoTrack");
   const dots=document.getElementById("promoDots");
   if(promoTimer){clearInterval(promoTimer);promoTimer=null;}
-  promoSlides=String(setting("promo_slides","")).split(/[\\n|]+/).map(x=>x.trim()).filter(Boolean);
+  promoSlides=String(setting("promo_slides","")).split(/[\n|]+/).map(x=>x.trim()).filter(Boolean);
   track.innerHTML="";dots.innerHTML="";
   if(!promoSlides.length){section.hidden=true;return;}
   section.hidden=false;
