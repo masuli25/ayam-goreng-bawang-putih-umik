@@ -1520,12 +1520,12 @@ pair('ORDER', '#' + shortOrderId);
     // POSISI BERIKUTNYA MENGIKUTI BAGIAN YANG LEBIH TINGGI
     y += Math.max(boxHeight, lines.length * textLineHeight) + 10; // Jarak nama menu ke rincian berikutnya
 
-    // PILIHAN SAMBAL DAN TAMBAHAN
+    // PILIHAN SAMBAL DAN TAMBAHAN — CETAK TEBAL
     (item.options || []).forEach(function(option){
       addText(
         (option.group || '') + ': ' + (option.name || ''),
         fontSize,
-        false,
+        true,
         undefined,
         5
       );
