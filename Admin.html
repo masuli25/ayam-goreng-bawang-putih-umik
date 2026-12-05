@@ -1420,6 +1420,10 @@ pair('ORDER', '#' + shortOrderId);
 
   if(order.service){
     var serviceTime = String(order.order_time || '').trim();
+    // Samakan teks waktu segera dari pesanan lama maupun baru.
+    if (/^seger[ae]\s*\/\s*secepatnya$/i.test(serviceTime)) {
+      serviceTime = 'Segera';
+    }
     // Tampilkan jam di samping layanan, misalnya 09:00 menjadi 09.00.
     serviceTime = serviceTime.replace(/^(\d{1,2}):(\d{2}).*$/, '$1.$2');
     addText(
