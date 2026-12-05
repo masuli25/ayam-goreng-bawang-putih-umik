@@ -37,7 +37,7 @@ h2.section{font-size:19px;margin:25px 0 12px}
 .add:disabled{opacity:.45}
 .cart,.form{background:white;border:1px solid var(--garis);border-radius:15px;padding:15px}
 .empty{text-align:center;padding:18px;color:#777;font-size:13px}
-.cartLine{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #eee}
+.cartLine{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #eee}.cartLine:last-child{border-bottom:0}.cartActions{display:flex;align-items:center;gap:8px;flex-shrink:0}.qty{display:flex;align-items:center;gap:7px}.qty button{width:32px;height:32px;border:0;border-radius:50%;background:#f0ede6;font-size:18px;font-weight:bold}.cartTools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}.cartTools button{border:0;border-radius:9px;padding:10px 12px;font-size:12px;font-weight:bold}.clearCart{background:#fff0f0;color:#a11}.continueCart{background:var(--utama);color:white;flex:1}.continueCart:disabled{opacity:.4}
 .cartName{font-weight:bold;font-size:13px}.cartSub{font-size:11px;color:#777;margin-top:4px}
 .qty{display:flex;align-items:center;gap:9px}.qty button{width:28px;height:28px;border:0;border-radius:50%;background:#f0ede6;font-size:17px}
 .total{display:flex;justify-content:space-between;padding-top:14px;font-weight:900;font-size:17px}
@@ -72,10 +72,11 @@ footer strong{color:var(--aksen)}
   <h2 class="section">Pilih Menu Favorit</h2>
   <div id="categoryTabs" class="categories"></div>
   <div id="menu" class="grid"><div class="loading">Mengambil daftar menu...</div></div>
-  <h2 class="section">Keranjang Pesanan</h2>
+  <h2 class="section" id="cartSection">Keranjang Pesanan</h2>
   <div class="cart">
-    <div id="cartItems"><div class="empty">Keranjang masih kosong.</div></div>
+    <div id="cartItems"><div class="empty">Keranjang masih kosong. Yuk pilih menu dulu!</div></div>
     <div class="total"><span>Total</span><span id="total">Rp0</span></div>
+    <div class="cartTools"><button id="clearCart" class="clearCart" type="button" style="display:none" onclick="clearCart()">Kosongkan</button><button id="continueCart" class="continueCart" type="button" disabled onclick="document.getElementById('orderForm').scrollIntoView({behavior:'smooth'})">Lanjut Isi Data Pemesan</button></div>
   </div>
   <h2 class="section">Data Pemesan</h2>
   <form id="orderForm" class="form">
@@ -93,7 +94,7 @@ footer strong{color:var(--aksen)}
   </form>
 </main>
 <footer><strong id="footerName">AYAM BAWANG UMIK</strong><br><span id="footerAddress"></span><br><strong style="display:inline-block;margin-top:6px;color:var(--aksen)">Senin - Sabtu, Jam 09.00 - Habis</strong><br>Terima kasih sudah memilih UMIK ❤️</footer>
-<div class="sticky"><div><b id="stickyCount">0 item</b><br><span id="stickyTotal">Total Rp0</span></div><button onclick="document.getElementById('orderForm').scrollIntoView({behavior:'smooth'})">Lanjut Pesan</button></div>
+<div class="sticky"><div><b id="stickyCount">0 item</b><br><span id="stickyTotal">Total Rp0</span></div><button id="stickyAction" onclick="goToCart()">Pilih Menu</button></div>
 <div id="optionShade" class="modalShade"><div class="optionModal"><h3 id="optionTitle"></h3><p>Silakan pilih varian dan isi nama penerima menu jika diperlukan.</p><div id="optionFields"></div><div class="personNameField"><label for="itemPersonName">Nama untuk menu ini (opsional)</label><input id="itemPersonName" type="text" maxlength="40" placeholder="Contoh: Nisa"></div><div class="optionActions"><button type="button" class="cancelOption" onclick="closeOptions()">Batal</button><button type="button" class="confirmOption" onclick="confirmOptions()">Tambah ke Keranjang</button></div></div></div>
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbyhgeEwHxHg3hhZQpMYlJc2AA8F1931P3sL5kiEfws1rVOaRPI1ycorQdsOr_EBBtE/exec";
@@ -230,6 +231,8 @@ function addCartLine(p,opts){
   cart[key].qty++;renderCart();
 }
 function changeQty(key,delta){if(!cart[key])return;cart[key].qty+=delta;if(cart[key].qty<=0)delete cart[key];renderCart();}
+function clearCart(){if(!Object.keys(cart).length)return;if(!confirm("Kosongkan semua isi keranjang?"))return;cart={};renderCart();}
+function goToCart(){const entries=Object.values(cart);document.getElementById(entries.length?"cartSection":"menu").scrollIntoView({behavior:"smooth",block:"start"});}
 function linePrice(item){return item.basePrice+item.options.reduce((s,x)=>s+x.price,0);}
 function renderCart(){
   const wrap=document.getElementById("cartItems");wrap.innerHTML="";
@@ -240,16 +243,20 @@ function renderCart(){
     const left=document.createElement("div");const name=document.createElement("div");name.className="cartName";name.textContent=item.name;
     const detail=item.options.map(x=>x.group+": "+x.name+(x.price>0?" (+"+rupiah(x.price)+")":"")).join(" • ");
     const sub=document.createElement("div");sub.className="cartSub";sub.textContent=(item.personName?"Untuk: "+item.personName+" • ":"")+(detail?detail+" • ":"")+rupiah(unit)+" × "+qty;left.append(name,sub);
-    const controls=document.createElement("div");controls.className="qty";
-    const minus=document.createElement("button");minus.textContent="−";minus.onclick=()=>changeQty(item.key,-1);
+    const controls=document.createElement("div");controls.className="cartActions";
+    const qtyControls=document.createElement("div");qtyControls.className="qty";
+    const minus=document.createElement("button");minus.type="button";minus.title="Kurangi jumlah";minus.textContent="−";minus.onclick=()=>changeQty(item.key,-1);
     const amount=document.createElement("b");amount.textContent=qty;
-    const plus=document.createElement("button");plus.textContent="+";plus.onclick=()=>changeQty(item.key,1);
-    controls.append(minus,amount,plus);line.append(left,controls);wrap.appendChild(line);
+    const plus=document.createElement("button");plus.type="button";plus.title="Tambah jumlah";plus.textContent="+";plus.onclick=()=>changeQty(item.key,1);
+    qtyControls.append(minus,amount,plus);controls.appendChild(qtyControls);line.append(left,controls);wrap.appendChild(line);
   });
   if(!entries.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Keranjang masih kosong. Yuk pilih menu dulu!";wrap.appendChild(empty);}
   document.getElementById("total").textContent=rupiah(total);
   document.getElementById("stickyCount").textContent=count+" item";
   document.getElementById("stickyTotal").textContent="Total "+rupiah(total);
+  document.getElementById("clearCart").style.display=count?"inline-block":"none";
+  document.getElementById("continueCart").disabled=!count;
+  document.getElementById("stickyAction").textContent=count?"Lihat Keranjang":"Pilih Menu";
 }
 function sendOrderToSheet(payload, whatsappURL){
   const frame=document.createElement("iframe");
