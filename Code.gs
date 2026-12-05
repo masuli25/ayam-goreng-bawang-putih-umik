@@ -268,13 +268,16 @@ function ensureOrderSheet() {
   }
 
   // Tambahkan kolom baru di paling kanan. Kolom lama tidak dipindah/ditimpa.
-  const lastColumn = Math.max(sheet.getLastColumn(), 1);
-  const headers = sheet.getRange(1, 1, 1, lastColumn)
+  const requiredHeaders = ['completed_at', 'landmark', 'maps_url', 'latitude', 'longitude', 'distance_km', 'shipping_confirm_required'];
+  let headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1))
     .getValues()[0].map(h => String(h).trim());
 
-  if (headers.indexOf('completed_at') === -1) {
-    sheet.getRange(1, lastColumn + 1).setValue('completed_at');
-  }
+  requiredHeaders.forEach(header => {
+    if (headers.indexOf(header) === -1) {
+      sheet.getRange(1, sheet.getLastColumn() + 1).setValue(header);
+      headers.push(header);
+    }
+  });
 
   return sheet;
 }
@@ -282,6 +285,46 @@ function ensureOrderSheet() {
 function saveCustomerOrder(data) {
   if (!data || !data.customer || !data.items || !data.items.length) {
     throw new Error('Data pesanan tidak lengkap.');
+  }
+
+  const service = String(data.service || '').trim();
+  if (service !== 'Diantar' && service !== 'Ambil sendiri') {
+    throw new Error('Metode pesanan tidak valid.');
+  }
+
+  let distanceKm = '';
+  let shippingFee = 0;
+  let shippingConfirmRequired = false;
+  let landmark = '';
+  let mapsUrl = '';
+  let latitude = '';
+  let longitude = '';
+
+  if (service === 'Diantar') {
+    const address = String(data.address || '').trim();
+    landmark = String(data.landmark || '').trim().substring(0, 300);
+    mapsUrl = String(data.maps_url || '').trim().substring(0, 500);
+    distanceKm = Number(data.distance_km);
+    latitude = Number(data.latitude);
+    longitude = Number(data.longitude);
+
+    if (!address || !landmark || !mapsUrl) {
+      throw new Error('Alamat, patokan rumah, dan tautan Maps wajib diisi.');
+    }
+    if (!Number.isFinite(distanceKm) || distanceKm <= 0 ||
+        !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      throw new Error('Data lokasi atau jarak pengantaran tidak valid.');
+    }
+
+    if (distanceKm <= 1.5) shippingFee = 0;
+    else if (distanceKm <= 2) shippingFee = 2000;
+    else if (distanceKm <= 3) shippingFee = 3000;
+    else if (distanceKm <= 4) shippingFee = 4000;
+    else if (distanceKm <= 5) shippingFee = 5000;
+    else if (distanceKm <= 6) shippingFee = 6000;
+    else if (distanceKm <= 8) shippingFee = 7000;
+    else shippingConfirmRequired = true;
   }
 
   const lock = LockService.getScriptLock();
@@ -299,15 +342,21 @@ function saveCustomerOrder(data) {
       created_at: new Date(),
       customer: String(data.customer).substring(0, 100),
       phone: String(data.phone || '').substring(0, 30),
-      service: String(data.service || ''),
+      service: service,
       order_time: String(data.order_time || ''),
-      address: String(data.address || '').substring(0, 500),
+      address: service === 'Diantar' ? String(data.address || '').trim().substring(0, 500) : 'Ambil sendiri di toko UMIK',
+      landmark: service === 'Diantar' ? landmark : '',
+      maps_url: service === 'Diantar' ? mapsUrl : '',
+      latitude: service === 'Diantar' ? latitude : '',
+      longitude: service === 'Diantar' ? longitude : '',
+      distance_km: service === 'Diantar' ? distanceKm : '',
+      shipping_confirm_required: shippingConfirmRequired ? 'YA' : 'TIDAK',
       payment: String(data.payment || ''),
       notes: String(data.notes || '').substring(0, 1000),
       items_json: JSON.stringify(data.items),
       subtotal: subtotal,
-      shipping_fee: 0,
-      total: subtotal,
+      shipping_fee: shippingFee,
+      total: subtotal + shippingFee,
       status: 'BARU',
       completed_at: ''
     };
@@ -323,6 +372,9 @@ function saveCustomerOrder(data) {
 
     return {
       order_id: orderId,
+      shipping_fee: shippingFee,
+      shipping_confirm_required: shippingConfirmRequired,
+      total: subtotal + shippingFee,
       message: 'Pesanan berhasil disimpan.'
     };
 
