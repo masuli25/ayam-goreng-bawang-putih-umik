@@ -54,6 +54,15 @@ footer strong{color:var(--aksen)}
 .loading{text-align:center;padding:35px 10px;color:#777;font-size:13px}
 @media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}header h1{font-size:38px}.heroBox{padding:30px 34px}}
 .modalShade{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-end;justify-content:center;padding:12px}.modalShade.show{display:flex}.optionModal{background:white;width:100%;max-width:520px;border-radius:18px;padding:20px;max-height:88vh;overflow:auto}.optionModal h3{margin:0 0 6px;font-size:19px}.optionModal p{font-size:12px;color:#777;margin:0 0 15px}.optionGroup{margin:15px 0}.optionGroup label{margin:0 0 7px}.optionGroup select{margin-top:7px}.personNameField{margin-top:15px}.optionActions{display:flex;gap:9px;margin-top:18px}.optionActions button{flex:1;padding:13px;border:0;border-radius:10px;font-weight:bold}.cancelOption{background:#eee}.confirmOption{background:var(--aksen)}</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+.deliveryFields{margin-top:10px;padding:13px;border:1px solid var(--garis);border-radius:12px;background:#fffdf8}
+#deliveryMap{height:300px;width:100%;border-radius:10px;margin-top:9px;z-index:1}
+.mapHelp{font-size:11px;color:#777;line-height:1.5;margin-top:7px}
+.shippingSummary{display:flex;justify-content:space-between;gap:10px;margin-top:10px;padding:11px;background:#f5f3ed;border-radius:9px;font-size:13px;font-weight:bold}
+.locationButton{margin-top:9px;width:100%;padding:10px;border:1px solid #ddd5c8;border-radius:9px;background:#fff;font-weight:bold}
+#routeStatus{font-size:12px;line-height:1.5;color:#777;margin-top:8px}
+</style>
 </head>
 <body>
 <header>
@@ -85,7 +94,18 @@ footer strong{color:var(--aksen)}
     <label for="service">Metode pesanan *</label>
     <select id="service"><option value="Diantar">Diantar</option><option value="Ambil sendiri">Ambil sendiri</option></select>
     <label for="orderTime">Jam Pengambilan/Pengantaran</label><input id="orderTime" type="time"><div class="small">Pilih jam yang diinginkan. Kosongkan jika pesanan ingin diproses segera.</div>
-    <label for="address">Alamat pengiriman / patokan</label><textarea id="address" placeholder="Nama jalan, desa/kelurahan, kecamatan, patokan rumah"></textarea>
+    <div id="deliveryFields" class="deliveryFields">
+      <label for="address">Alamat rumah / alamat tujuan *</label>
+      <textarea id="address" placeholder="Nama jalan, desa/kelurahan, kecamatan"></textarea>
+      <label for="landmark">Patokan rumah *</label>
+      <input id="landmark" placeholder="Contoh: pagar hitam, dekat pertigaan, sebelah toko">
+      <label>Pilih titik lokasi rumah di peta *</label>
+      <div id="deliveryMap"></div>
+      <button class="locationButton" type="button" id="useMyLocation">◎ Gunakan lokasi saya</button>
+      <div class="mapHelp">Geser pin atau ketuk peta untuk menentukan lokasi pengantaran. Jarak dihitung mengikuti rute jalan dari toko UMIK.</div>
+      <div id="routeStatus" aria-live="polite">Tentukan titik lokasi pada peta untuk menghitung jarak dan ongkir.</div>
+      <div class="shippingSummary"><span>Jarak / Ongkir</span><span id="shippingDisplay">Belum dihitung</span></div>
+    </div>
     <label for="payment">Metode pembayaran</label>
     <select id="payment"><option>Bayar tunai saat pesanan diterima</option><option>Konfirmasi transfer dengan admin</option><option>Konfirmasi QRIS dengan admin</option></select>
     <label for="notes">Catatan pesanan (opsional)</label><textarea id="notes" placeholder="Contoh: sambal dipisah, tidak pedas, dll."></textarea>
@@ -96,8 +116,11 @@ footer strong{color:var(--aksen)}
 <footer><strong id="footerName">AYAM BAWANG UMIK</strong><br><span id="footerAddress"></span><br><strong style="display:inline-block;margin-top:6px;color:var(--aksen)">Senin - Sabtu, Jam 09.00 - Habis</strong><br>Terima kasih sudah memilih UMIK ❤️</footer>
 <div class="sticky"><div><b id="stickyCount">0 item</b><br><span id="stickyTotal">Total Rp0</span></div><button id="stickyAction" onclick="goToCart()">Pilih Menu</button></div>
 <div id="optionShade" class="modalShade"><div class="optionModal"><h3 id="optionTitle"></h3><p>Silakan pilih varian dan isi nama penerima menu jika diperlukan.</p><div id="optionFields"></div><div class="personNameField"><label for="itemPersonName">Nama untuk menu ini (opsional)</label><input id="itemPersonName" type="text" maxlength="40" placeholder="Contoh: Nisa"></div><div class="optionActions"><button type="button" class="cancelOption" onclick="closeOptions()">Batal</button><button type="button" class="confirmOption" onclick="confirmOptions()">Tambah ke Keranjang</button></div></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbyhgeEwHxHg3hhZQpMYlJc2AA8F1931P3sL5kiEfws1rVOaRPI1ycorQdsOr_EBBtE/exec";
+const STORE_LOCATION={lat:-6.7406845,lng:111.0273807};
+let deliveryMap=null,deliveryMarker=null,routeLine=null,deliveryPoint=null,routeDistanceKm=null,shippingFee=0,shippingNeedsAdmin=false,routeRequest=0;
 let products=[], categories=[], settings={}, choices=[], cart={}, activeCategory="SEMUA", storeOpen=true, selectedProduct=null;
 const rupiah=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
 function setting(key,fallback=""){return settings[key] && settings[key].nilai!=="" ? settings[key].nilai : fallback;}
@@ -258,6 +281,92 @@ function renderCart(){
   document.getElementById("continueCart").disabled=!count;
   document.getElementById("stickyAction").textContent=count?"Lihat Keranjang":"Pilih Menu";
 }
+function getShippingByDistance(km){
+  if(km<=1.5)return 0;
+  if(km<=2)return 2000;
+  if(km<=3)return 3000;
+  if(km<=4)return 4000;
+  if(km<=5)return 5000;
+  if(km<=6)return 6000;
+  if(km<=8)return 7000;
+  return null;
+}
+function updateShippingDisplay(){
+  const display=document.getElementById("shippingDisplay");
+  if(!display)return;
+  if(document.getElementById("service").value!=="Diantar"){display.textContent="Rp0 (Ambil sendiri)";return;}
+  if(routeDistanceKm===null){display.textContent="Belum dihitung";return;}
+  if(shippingNeedsAdmin){display.textContent=routeDistanceKm.toFixed(2)+" km • Konfirmasi admin";return;}
+  display.textContent=routeDistanceKm.toFixed(2)+" km • "+rupiah(shippingFee);
+}
+function setRouteStatus(message,isError=false){
+  const el=document.getElementById("routeStatus");
+  if(el){el.textContent=message;el.style.color=isError?"#b42318":"#777";}
+}
+function initDeliveryMap(){
+  if(deliveryMap||!window.L)return;
+  deliveryMap=L.map("deliveryMap").setView([STORE_LOCATION.lat,STORE_LOCATION.lng],15);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(deliveryMap);
+  deliveryMap.on("click",e=>setDeliveryPoint(e.latlng.lat,e.latlng.lng));
+  setTimeout(()=>deliveryMap&&deliveryMap.invalidateSize(),150);
+}
+async function setDeliveryPoint(lat,lng){
+  deliveryPoint={lat:Number(lat),lng:Number(lng)};
+  if(!deliveryMap)initDeliveryMap();
+  if(!deliveryMap)return;
+  if(!deliveryMarker){
+    deliveryMarker=L.marker([lat,lng],{draggable:true}).addTo(deliveryMap);
+    deliveryMarker.on("dragend",()=>{const p=deliveryMarker.getLatLng();setDeliveryPoint(p.lat,p.lng);});
+  }else deliveryMarker.setLatLng([lat,lng]);
+  deliveryMap.panTo([lat,lng]);
+  routeDistanceKm=null;shippingFee=0;shippingNeedsAdmin=false;updateShippingDisplay();
+  const request=++routeRequest;
+  setRouteStatus("Menghitung jarak melalui rute jalan...");
+  try{
+    const url="https://router.project-osrm.org/route/v1/driving/"+STORE_LOCATION.lng+","+STORE_LOCATION.lat+";"+lng+","+lat+"?overview=full&geometries=geojson";
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("Layanan rute tidak merespons.");
+    const result=await response.json();
+    if(request!==routeRequest)return;
+    if(!result.routes||!result.routes.length)throw new Error("Rute jalan ke lokasi ini tidak ditemukan.");
+    const route=result.routes[0];
+    routeDistanceKm=route.distance/1000;
+    const fee=getShippingByDistance(routeDistanceKm);
+    shippingNeedsAdmin=fee===null;
+    shippingFee=fee===null?0:fee;
+    if(routeLine)routeLine.remove();
+    routeLine=L.geoJSON(route.geometry,{style:{color:"#d6a928",weight:5,opacity:.85}}).addTo(deliveryMap);
+    setRouteStatus("Jarak rute jalan dari toko UMIK: "+routeDistanceKm.toFixed(2)+" km. "+(shippingNeedsAdmin?"Ongkir perlu dikonfirmasi admin.":"Ongkir otomatis: "+rupiah(shippingFee)+"."));
+    updateShippingDisplay();
+  }catch(err){
+    if(request!==routeRequest)return;
+    routeDistanceKm=null;shippingFee=0;shippingNeedsAdmin=false;updateShippingDisplay();
+    setRouteStatus("Jarak belum berhasil dihitung. Coba pilih titik lain atau ulangi beberapa saat lagi. "+err.message,true);
+  }
+}
+function toggleDeliveryFields(){
+  const delivery=document.getElementById("service").value==="Diantar";
+  const fields=document.getElementById("deliveryFields");
+  fields.style.display=delivery?"block":"none";
+  document.getElementById("address").required=delivery;
+  document.getElementById("landmark").required=delivery;
+  if(delivery){
+    initDeliveryMap();
+    setTimeout(()=>deliveryMap&&deliveryMap.invalidateSize(),180);
+  }else{
+    routeDistanceKm=null;shippingFee=0;shippingNeedsAdmin=false;updateShippingDisplay();
+  }
+}
+document.getElementById("service").addEventListener("change",toggleDeliveryFields);
+document.getElementById("useMyLocation").addEventListener("click",()=>{
+  if(!navigator.geolocation){setRouteStatus("Browser tidak mendukung lokasi perangkat.",true);return;}
+  setRouteStatus("Meminta izin lokasi perangkat...");
+  navigator.geolocation.getCurrentPosition(
+    pos=>setDeliveryPoint(pos.coords.latitude,pos.coords.longitude),
+    ()=>setRouteStatus("Lokasi tidak dapat diakses. Izinkan akses lokasi atau pilih titik secara manual di peta.",true),
+    {enableHighAccuracy:true,timeout:12000,maximumAge:30000}
+  );
+});
 function sendOrderToSheet(payload, whatsappURL){
   const frame=document.createElement("iframe");
   const frameName="umikOrderFrame_"+Date.now();
@@ -318,14 +427,22 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
   const phone=document.getElementById("phone").value.trim();
   const service=document.getElementById("service").value;
   const address=document.getElementById("address").value.trim();
+  const landmark=document.getElementById("landmark").value.trim();
   const orderTime=document.getElementById("orderTime").value;
   const payment=document.getElementById("payment").value;
   const notes=document.getElementById("notes").value.trim();
 
   if(!name||!phone){alert("Nama dan nomor HP wajib diisi.");return;}
-  if(service==="Diantar"&&!address){alert("Mohon isi alamat pengiriman.");return;}
+  if(service==="Diantar"){
+    if(!address||!landmark){alert("Mohon isi alamat lengkap dan patokan rumah.");return;}
+    if(!deliveryPoint){alert("Mohon pilih titik lokasi rumah pada peta.");return;}
+    if(routeDistanceKm===null){alert("Jarak rute belum berhasil dihitung. Silakan pilih ulang titik lokasi.");return;}
+  }
 
   const subtotal=entries.reduce((s,item)=>s+linePrice(item)*item.qty,0);
+  const finalShipping=service==="Diantar"?shippingFee:0;
+  const finalTotal=subtotal+finalShipping;
+  const mapsUrl=deliveryPoint?"https://www.google.com/maps?q="+deliveryPoint.lat+","+deliveryPoint.lng:"";
 
   // Data ini dikirim ke Apps Script untuk disimpan pada tab PESANAN.
   const payload={
@@ -333,7 +450,15 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
     phone:phone,
     service:service,
     order_time:orderTime||"Segera / secepatnya",
-    address:address,
+    address:service==="Diantar"?address:"",
+    landmark:service==="Diantar"?landmark:"",
+    maps_url:service==="Diantar"?mapsUrl:"",
+    latitude:service==="Diantar"?deliveryPoint.lat:"",
+    longitude:service==="Diantar"?deliveryPoint.lng:"",
+    distance_km:service==="Diantar"?routeDistanceKm:"",
+    shipping_fee:finalShipping,
+    shipping_confirm_required:service==="Diantar"?shippingNeedsAdmin:false,
+    total:finalTotal,
     payment:payment,
     notes:notes,
     items:entries.map(item=>({
@@ -364,7 +489,12 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
     "Jam Pengambilan/Pengantaran: "+(orderTime||"Segera / secepatnya")
   ];
 
-  if(address)lines.push("Alamat: "+address);
+  if(service==="Diantar"){
+    lines.push("","*LOKASI PENGANTARAN*","Alamat: "+address,"Patokan rumah: "+landmark,"Link Maps: "+mapsUrl,"Jarak rute jalan: "+routeDistanceKm.toFixed(2)+" km");
+    lines.push("Ongkir: "+(shippingNeedsAdmin?"MENUNGGU KONFIRMASI ADMIN":rupiah(shippingFee)));
+  }else{
+    lines.push("Lokasi: Ambil sendiri di toko UMIK","Ongkir: Rp0");
+  }
   lines.push("","*DETAIL PESANAN*");
 
   entries.forEach(item=>{
@@ -374,7 +504,10 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
       " x"+item.qty+" = "+rupiah(linePrice(item)*item.qty));
   });
 
-  lines.push("","*Subtotal: "+rupiah(subtotal)+"*","Pembayaran: "+payment);
+  lines.push("","*Subtotal: "+rupiah(subtotal)+"*");
+  if(shippingNeedsAdmin)lines.push("*Total sementara: "+rupiah(subtotal)+" (belum termasuk ongkir)*");
+  else lines.push("*Ongkir: "+rupiah(finalShipping)+"*","*TOTAL: "+rupiah(finalTotal)+"*");
+  lines.push("Pembayaran: "+payment);
   if(notes)lines.push("Catatan: "+notes);
   lines.push("","Mohon konfirmasi pesanan, ongkir, dan total akhir.");
 
@@ -387,6 +520,7 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
   sendOrderToSheet(payload,whatsappURL);
 });
 
+toggleDeliveryFields();
 loadData();
 </script>
 </body>
