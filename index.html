@@ -105,6 +105,7 @@ footer strong{color:var(--aksen)}
       <div class="mapHelp">Geser pin atau ketuk peta untuk menentukan lokasi pengantaran. Jarak dihitung mengikuti rute jalan dari toko UMIK.</div>
       <div id="routeStatus" aria-live="polite">Tentukan titik lokasi pada peta untuk menghitung jarak dan ongkir.</div>
       <div class="shippingSummary"><span>Jarak / Ongkir</span><span id="shippingDisplay">Belum dihitung</span></div>
+      <div class="shippingSummary"><span>Total perkiraan</span><span id="deliveryTotal">Pilih titik lokasi</span></div>
     </div>
     <label for="payment">Metode pembayaran</label>
     <select id="payment"><option>Bayar tunai saat pesanan diterima</option><option>Konfirmasi transfer dengan admin</option><option>Konfirmasi QRIS dengan admin</option></select>
@@ -280,6 +281,7 @@ function renderCart(){
   document.getElementById("clearCart").style.display=count?"inline-block":"none";
   document.getElementById("continueCart").disabled=!count;
   document.getElementById("stickyAction").textContent=count?"Lihat Keranjang":"Pilih Menu";
+  updateShippingDisplay();
 }
 function getShippingByDistance(km){
   if(km<=1.5)return 0;
@@ -293,11 +295,26 @@ function getShippingByDistance(km){
 }
 function updateShippingDisplay(){
   const display=document.getElementById("shippingDisplay");
+  const totalDisplay=document.getElementById("deliveryTotal");
   if(!display)return;
-  if(document.getElementById("service").value!=="Diantar"){display.textContent="Rp0 (Ambil sendiri)";return;}
-  if(routeDistanceKm===null){display.textContent="Belum dihitung";return;}
-  if(shippingNeedsAdmin){display.textContent=routeDistanceKm.toFixed(2)+" km • Konfirmasi admin";return;}
+  const subtotal=Object.values(cart).reduce((sum,item)=>sum+linePrice(item)*item.qty,0);
+  if(document.getElementById("service").value!=="Diantar"){
+    display.textContent="Rp0 (Ambil sendiri)";
+    if(totalDisplay)totalDisplay.textContent=rupiah(subtotal);
+    return;
+  }
+  if(routeDistanceKm===null){
+    display.textContent="Belum dihitung";
+    if(totalDisplay)totalDisplay.textContent="Pilih titik lokasi";
+    return;
+  }
+  if(shippingNeedsAdmin){
+    display.textContent=routeDistanceKm.toFixed(2)+" km • Konfirmasi admin";
+    if(totalDisplay)totalDisplay.textContent=rupiah(subtotal)+" + ongkir";
+    return;
+  }
   display.textContent=routeDistanceKm.toFixed(2)+" km • "+rupiah(shippingFee);
+  if(totalDisplay)totalDisplay.textContent=rupiah(subtotal+shippingFee);
 }
 function setRouteStatus(message,isError=false){
   const el=document.getElementById("routeStatus");
