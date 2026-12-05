@@ -466,7 +466,7 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
     customer:name,
     phone:phone,
     service:service,
-    order_time:orderTime||"Segera / secepatnya",
+    order_time:orderTime||"Segera",
     address:service==="Diantar"?address:"",
     landmark:service==="Diantar"?landmark:"",
     maps_url:service==="Diantar"?mapsUrl:"",
@@ -503,7 +503,7 @@ document.getElementById("orderForm").addEventListener("submit",e=>{
     "Nama: "+name,
     "No. HP: "+phone,
     "Metode: "+service,
-    "Jam Pengambilan/Pengantaran: "+(orderTime||"Segera / secepatnya")
+    "Jam Pengambilan/Pengantaran: "+(orderTime||"Segera")
   ];
 
   if(service==="Diantar"){
