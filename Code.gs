@@ -1090,11 +1090,15 @@ function adminNormalizeEditedItems_(requestedItems) {
       if(!o)throw new Error('Lengkapi pilihan '+g+' untuk menu '+p.name+'.');
       const c=pc.find(x=>String(x.grup||'').trim()===g&&String(x.nama_pilihan||'')===String(o.name||''));
       if(!c)throw new Error('Pilihan '+g+' pada '+p.name+' tidak valid.');
-      selected.push({group:g,name:String(c.nama_pilihan),price:Number(c.tambahan_harga||0)});
+      const optionPrice=o.price==null?Number(c.tambahan_harga||0):Number(o.price);
+      if(!Number.isSafeInteger(optionPrice)||optionPrice<0)throw new Error('Harga pilihan menu tidak valid.');
+      selected.push({group:g,name:String(c.nama_pilihan),price:optionPrice});
     });
     if(opts.length!==selected.length)throw new Error('Ada pilihan tambahan yang tidak valid pada '+p.name+'.');
-    const unit=p.price+selected.reduce((s,x)=>s+x.price,0);
-    items.push({productId:p.id,id:p.id,name:p.name,basePrice:p.price,price:p.price,qty:qty,options:selected,personName:String(req.personName||'').trim().substring(0,40)});
+    const basePrice=req.basePrice==null?p.price:Number(req.basePrice);
+    if(!Number.isSafeInteger(basePrice)||basePrice<0)throw new Error('Harga dasar menu tidak valid.');
+    const unit=basePrice+selected.reduce((s,x)=>s+x.price,0);
+    items.push({productId:p.id,id:p.id,name:String(req.name||p.name).substring(0,120),basePrice:basePrice,price:basePrice,qty:qty,options:selected,personName:String(req.personName||'').trim().substring(0,40)});
     subtotal+=unit*qty;
   });
   if(!Number.isSafeInteger(subtotal)||subtotal<=0)throw new Error('Subtotal pesanan tidak valid.');
