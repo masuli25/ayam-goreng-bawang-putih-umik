@@ -91,6 +91,7 @@
       <button class="active" onclick="showTab('produk',this)">Produk</button>
       <button onclick="showTab('pesanan',this)">Pesanan</button>
       <button onclick="showTab('kasir',this)">KASIR</button>
+      <button onclick="showTab('booking',this)">BOOKING</button>
       <button onclick="showTab('laporan',this)">Laporan</button>
       <button onclick="showTab('kategori',this)">Kategori</button>
       <button onclick="showTab('pengaturan',this)">Tampilan & Toko</button>
@@ -216,6 +217,22 @@
       <button id="kasirPrintButton" class="red hidden" onclick="printReceipt()">CETAK STRUK 58 MM</button>
     </div>
 
+<div id="tab-booking" class="card hidden">
+<h3>Booking Pesanan Terjadwal</h3><p class="muted">Pesanan tanggal tertentu, terpisah dari website dan kasir.</p>
+<div class="item"><h3>Tambah Booking</h3>
+<label>Nama Pelanggan *</label><input id="bookingCustomer" maxlength="100">
+<label>Nomor WhatsApp</label><input id="bookingPhone" maxlength="30">
+<div class="row"><div><label>Tanggal Pesanan *</label><input id="bookingDate" type="date"></div><div><label>Jam Pengambilan *</label><input id="bookingTime" type="time" value="10:00"></div></div>
+<label>Metode Pesanan</label><select id="bookingService" onchange="toggleBookingAddress()"><option>Ambil sendiri</option><option>Diantar</option></select>
+<div id="bookingAddressWrap" class="hidden"><label>Alamat Pengantaran *</label><textarea id="bookingAddress"></textarea></div>
+<label>Pilih Menu</label><div id="bookingProductGrid" class="product-admin-grid"></div>
+<hr><h3>Keranjang Booking</h3><div id="bookingCart"></div><div class="price" id="bookingSubtotal">Subtotal: Rp0</div>
+<label>Ongkos Kirim (Rp)</label><input id="bookingShipping" type="number" min="0" value="0" oninput="updateBookingPreview()">
+<div class="row"><div><label>DP Dibayar (Rp)</label><input id="bookingDP" type="number" min="0" value="0" oninput="updateBookingPreview()"></div><div><label>Metode DP</label><select id="bookingDPMethod"><option value="TUNAI">Tunai</option><option value="QRIS">QRIS</option><option value="TRANSFER">Transfer</option></select></div></div>
+<div class="item"><div>Total: <strong id="bookingTotalPreview">Rp0</strong></div><div>DP: <strong id="bookingDPPreview">Rp0</strong></div><div>Sisa: <strong id="bookingRemainingPreview">Rp0</strong></div></div>
+<label>Catatan</label><textarea id="bookingNotes"></textarea>
+<button class="gold" onclick="saveBooking()">SIMPAN BOOKING</button><button onclick="clearBookingForm()">RESET FORM</button></div>
+<hr><h3>Daftar Booking</h3><div class="row"><div><label>Filter tanggal</label><input id="bookingFilterDate" type="date" onchange="renderBookings()"></div><div style="display:flex;align-items:end"><button class="gold" onclick="loadBookings()">MUAT ULANG</button></div></div><div id="bookingList"></div></div>
     <!-- LAPORAN PENJUALAN -->
     <div id="tab-laporan" class="card hidden">
       <h3>Laporan Penjualan</h3>
@@ -416,7 +433,7 @@ function renderAll(){
 }
 
 function showTab(name,button){
-  ['produk','pesanan','kasir','laporan','kategori','pengaturan'].forEach(x=>
+  ['produk','pesanan','kasir','booking','laporan','kategori','pengaturan'].forEach(x=>
     document.getElementById('tab-'+x).classList.add('hidden'));
 
   document.getElementById('tab-'+name).classList.remove('hidden');
@@ -425,6 +442,7 @@ function showTab(name,button){
 
   if(name==='pesanan') loadOrders();
   if(name==='kasir') { renderManualProducts(); renderManualCart(); }
+  if(name==='booking') { renderBookingProducts(); renderBookingCart(); loadBookings(); }
   if(name==='laporan') { handleReportPeriodChange(); loadSalesReport(); }
 }
 
