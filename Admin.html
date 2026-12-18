@@ -1418,26 +1418,33 @@ pair('ORDER', '#' + shortOrderId);
     true
   );
 
-  if(order.service){
-    var serviceTime = String(order.order_time || '').trim();
-    // Samakan teks waktu segera dari pesanan lama maupun baru.
-    if (/^seger[ae]\s*\/\s*secepatnya$/i.test(serviceTime)) {
-      serviceTime = 'Segera';
+  // Struk kasir (pembelian langsung di toko) tidak menampilkan
+  // Layanan, Alamat, dan Catatan. Struk pesanan website tetap sama.
+  var isStoreCashierOrder =
+    String(order.service || '').trim().toUpperCase() === 'DATANG LANGSUNG';
+
+  if(!isStoreCashierOrder){
+    if(order.service){
+      var serviceTime = String(order.order_time || '').trim();
+      // Samakan teks waktu segera dari pesanan lama maupun baru.
+      if (/^seger[ae]\s*\/\s*secepatnya$/i.test(serviceTime)) {
+        serviceTime = 'Segera';
+      }
+      // Tampilkan jam di samping layanan, misalnya 09:00 menjadi 09.00.
+      serviceTime = serviceTime.replace(/^(\d{1,2}):(\d{2}).*$/, '$1.$2');
+      addText(
+        'Layanan: ' + order.service + (serviceTime ? ' (' + serviceTime + ')' : ''),
+        fontSize
+      );
     }
-    // Tampilkan jam di samping layanan, misalnya 09:00 menjadi 09.00.
-    serviceTime = serviceTime.replace(/^(\d{1,2}):(\d{2}).*$/, '$1.$2');
-    addText(
-      'Layanan: ' + order.service + (serviceTime ? ' (' + serviceTime + ')' : ''),
-      fontSize
-    );
-  }
 
-  if(order.address){
-    addText('Alamat: ' + order.address, fontSize);
-  }
+    if(order.address){
+      addText('Alamat: ' + order.address, fontSize);
+    }
 
-  if(order.notes){
-    addText('Catatan: ' + order.notes, fontSize);
+    if(order.notes){
+      addText('Catatan: ' + order.notes, fontSize);
+    }
   }
 
   divider();
