@@ -232,7 +232,8 @@
 <div class="item"><div>Total: <strong id="bookingTotalPreview">Rp0</strong></div><div>DP: <strong id="bookingDPPreview">Rp0</strong></div><div>Sisa: <strong id="bookingRemainingPreview">Rp0</strong></div></div>
 <label>Catatan</label><textarea id="bookingNotes"></textarea>
 <button class="gold" onclick="saveBooking()">SIMPAN BOOKING</button><button onclick="clearBookingForm()">RESET FORM</button></div>
-<hr><h3>Daftar Booking</h3><div class="row"><div><label>Filter tanggal</label><input id="bookingFilterDate" type="date" onchange="renderBookings()"></div><div style="display:flex;align-items:end"><button class="gold" onclick="loadBookings()">MUAT ULANG</button></div></div><div id="bookingList"></div></div>
+<hr><h3>Daftar Booking</h3><div class="row"><div><label>Filter tanggal</label><input id="bookingFilterDate" type="date" onchange="renderBookings()"></div><div style="display:flex;align-items:end"><button class="gold" onclick="loadBookings()">MUAT ULANG</button></div></div><div id="bookingList"></div>
+      <div id="bookingOptionShade" class="manual-option-shade hidden" onclick="if(event.target===this)closeBookingOptions()"><div class="manual-option-modal"><h3 id="bookingOptionTitle">Pilihan Menu</h3><p class="muted">Silakan pilih varian menu.</p><div id="bookingOptionFields"></div><label>Nama untuk menu ini (opsional)</label><input id="bookingPersonName" maxlength="40" placeholder="Contoh: Nisa"><div class="row"><button type="button" onclick="closeBookingOptions()">BATAL</button><button type="button" class="gold" id="bookingConfirmOption" onclick="confirmBookingOptions()">TAMBAH</button></div></div></div></div>
     <!-- LAPORAN PENJUALAN -->
     <div id="tab-laporan" class="card hidden">
       <h3>Laporan Penjualan</h3>
@@ -791,8 +792,8 @@ function openBookingOptions(id){
  const p=(DATA.produk||[]).find(x=>String(x.id)===String(id));if(!p)return;BOOKING_SELECTED_PRODUCT=p;
  const rows=bookingChoices(id),groups=[...new Set(rows.map(x=>String(x.grup||'').trim()).filter(Boolean))];
  if(!groups.length){addBookingProduct(p,[],'');return;}
- document.getElementById('manualOptionTitle').textContent=p.nama_produk;document.getElementById('manualPersonName').value='';
- const fields=document.getElementById('manualOptionFields');fields.innerHTML='';let blocked=false;
+ document.getElementById('bookingOptionTitle').textContent=p.nama_produk;document.getElementById('bookingPersonName').value='';
+ const fields=document.getElementById('bookingOptionFields');fields.innerHTML='';let blocked=false;
  groups.forEach(g=>{
   const choices=rows.filter(x=>String(x.grup||'').trim()===g),ready=choices.filter(bookingChoiceReady),wrap=document.createElement('div');wrap.className='manual-option-group';
   const label=document.createElement('label');label.textContent=g==='AYAM'?'Pilih Jenis Ayam':g==='SAMBAL'?'Pilih Sambal':'Pilih '+g;
@@ -800,18 +801,18 @@ function openBookingOptions(id){
   choices.forEach(c=>{const o=document.createElement('option');o.value=String(c.nama_pilihan||'');o.textContent=String(c.nama_pilihan||'')+(Number(c.tambahan_harga||0)>0?' (+'+money(c.tambahan_harga)+')':'')+(bookingChoiceReady(c)?'':' — HABIS');o.disabled=!bookingChoiceReady(c);select.appendChild(o);});
   if(ready.length)select.value=String(ready[0].nama_pilihan);else{select.disabled=true;blocked=true;}wrap.append(label,select);fields.appendChild(wrap);
  });
- document.getElementById('manualConfirmOption').disabled=blocked;document.getElementById('manualConfirmOption').onclick=confirmBookingOptions;
- document.querySelector('#manualOptionShade .row button:first-child').onclick=closeBookingOptions;document.getElementById('manualOptionShade').classList.remove('hidden');
+ document.getElementById('bookingConfirmOption').disabled=blocked;document.getElementById('bookingConfirmOption').onclick=confirmBookingOptions;
+ document.getElementById('bookingOptionShade').classList.remove('hidden');
 }
 function closeBookingOptions(){
- document.getElementById('manualOptionShade').classList.add('hidden');BOOKING_SELECTED_PRODUCT=null;
- document.getElementById('manualConfirmOption').onclick=confirmManualOptions;document.querySelector('#manualOptionShade .row button:first-child').onclick=closeManualOptions;
+ document.getElementById('bookingOptionShade').classList.add('hidden');BOOKING_SELECTED_PRODUCT=null;
+ 
 }
 function confirmBookingOptions(){
- if(!BOOKING_SELECTED_PRODUCT)return;const p=BOOKING_SELECTED_PRODUCT,rows=bookingChoices(p.id),selects=[...document.querySelectorAll('#manualOptionFields select')];
+ if(!BOOKING_SELECTED_PRODUCT)return;const p=BOOKING_SELECTED_PRODUCT,rows=bookingChoices(p.id),selects=[...document.querySelectorAll('#bookingOptionFields select')];
  if(selects.some(s=>s.disabled||!s.value)){alert('Pilihan menu ini belum tersedia.');return;}
  const opts=selects.map(s=>{const c=rows.find(x=>String(x.grup||'').trim()===s.dataset.group&&String(x.nama_pilihan)===s.value&&bookingChoiceReady(x));if(!c)throw new Error('Pilihan tidak valid.');return {group:s.dataset.group,name:String(c.nama_pilihan),price:Number(c.tambahan_harga||0)};});
- const person=document.getElementById('manualPersonName').value.trim();closeBookingOptions();addBookingProduct(p,opts,person);
+ const person=document.getElementById('bookingPersonName').value.trim();closeBookingOptions();addBookingProduct(p,opts,person);
 }
 function addBookingProduct(p,opts,person){
  const key=String(p.id)+'::'+(opts||[]).map(x=>x.group+'='+x.name).join('|')+'::'+String(person||'').toLowerCase(),old=BOOKING_CART.find(x=>x.key===key);
