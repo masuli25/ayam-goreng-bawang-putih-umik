@@ -995,3 +995,80 @@ function parseUMIKItems_(raw) {
     return [];
   }
 }
+
+// =====================================
+// BOOKING PESANAN TERJADWAL UMIK
+// Terpisah dari PESANAN website dan KASIR.
+// =====================================
+const BOOKING_SHEET = 'BOOKING';
+const BOOKING_HEADERS = ['booking_id','created_at','customer','phone','pickup_date','pickup_time','service','address','notes','items_json','subtotal','shipping_fee','total','dp_amount','dp_method','dp_paid_at','paid_total','remaining_amount','payment_status','order_status','completed_at','sales_order_id','settlement_method','settled_at'];
+function ensureBookingSheet_() {
+  const ss=SpreadsheetApp.openById(SPREADSHEET_ID);let sh=ss.getSheetByName(BOOKING_SHEET);
+  if(!sh){sh=ss.insertSheet(BOOKING_SHEET);sh.getRange(1,1,1,BOOKING_HEADERS.length).setValues([BOOKING_HEADERS]);sh.setFrozenRows(1);return sh;}
+  let hs=sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getValues()[0].map(x=>String(x).trim());
+  BOOKING_HEADERS.forEach(h=>{if(hs.indexOf(h)<0){sh.getRange(1,sh.getLastColumn()+1).setValue(h);hs.push(h);}});return sh;
+}
+function adminCreateBooking(pin,data){
+  cekPIN(pin);data=data||{};const customer=String(data.customer||'').trim().substring(0,100),phone=String(data.phone||'').trim().substring(0,30);
+  const date=String(data.pickup_date||'').trim(),time=String(data.pickup_time||'').trim(),service=String(data.service||'Ambil sendiri').trim();
+  const address=String(data.address||'').trim().substring(0,500),notes=String(data.notes||'').trim().substring(0,1000);
+  const requested=Array.isArray(data.items)?data.items:[],dp=Number(data.dp_amount||0),dpMethod=String(data.dp_method||'').trim(),shipping=Number(data.shipping_fee||0);
+  if(!customer)throw new Error('Nama pelanggan wajib diisi.');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Tanggal booking tidak valid.');
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Jam booking tidak valid.');
+  if(['Ambil sendiri','Diantar'].indexOf(service)<0)throw new Error('Metode pesanan tidak valid.');
+  if(service==='Diantar'&&!address)throw new Error('Alamat wajib diisi untuk pesanan diantar.');
+  if(!requested.length)throw new Error('Pilih minimal satu produk.');
+  if(!Number.isSafeInteger(dp)||dp<0)throw new Error('Nominal DP tidak valid.');
+  if(dp>0&&['TUNAI','QRIS','TRANSFER'].indexOf(dpMethod)<0)throw new Error('Metode pembayaran DP tidak valid.');
+  if(!Number.isSafeInteger(shipping)||shipping<0)throw new Error('Ongkos kirim tidak valid.');
+  const ss=SpreadsheetApp.openById(SPREADSHEET_ID),products=readSheet(ss,'PRODUK'),choices=readSheet(ss,'PILIHAN'),map={};
+  products.forEach(p=>{if(p.id)map[String(p.id)]={id:String(p.id),name:String(p.nama_produk||''),price:Number(p.harga||0),available:String(p.tersedia||'YA').toUpperCase()==='YA'};});
+  const items=[];let subtotal=0;
+  requested.forEach(req=>{
+    const p=map[String(req.productId||req.id||'')],qty=Number(req.qty||0);if(!p||!p.available)throw new Error('Produk tidak ditemukan atau tidak tersedia.');
+    if(!Number.isSafeInteger(qty)||qty<1||qty>99)throw new Error('Jumlah produk tidak valid.');
+    const pc=choices.filter(c=>String(c.produk_id)===p.id),groups=[...new Set(pc.map(c=>String(c.grup||'').trim()).filter(Boolean))],opts=Array.isArray(req.options)?req.options:[],selected=[];
+    groups.forEach(g=>{const o=opts.find(x=>String(x.group||'').trim()===g);if(!o)throw new Error('Lengkapi pilihan '+g+' untuk menu '+p.name+'.');
+      const c=pc.find(x=>String(x.grup||'').trim()===g&&String(x.nama_pilihan||'')===String(o.name||'')&&String(x.tersedia||'READY').toUpperCase()==='READY');
+      if(!c)throw new Error('Pilihan '+g+' pada '+p.name+' tidak tersedia.');selected.push({group:g,name:String(c.nama_pilihan),price:Number(c.tambahan_harga||0)});});
+    if(opts.length!==selected.length)throw new Error('Ada pilihan tambahan tidak valid pada '+p.name+'.');
+    subtotal+=(p.price+selected.reduce((s,x)=>s+x.price,0))*qty;items.push({productId:p.id,id:p.id,name:p.name,basePrice:p.price,price:p.price,qty:qty,options:selected,personName:String(req.personName||'').trim().substring(0,40)});
+  });
+  if(!Number.isSafeInteger(subtotal)||subtotal<=0)throw new Error('Total pesanan tidak valid.');
+  const total=subtotal+shipping;if(dp>total)throw new Error('DP tidak boleh melebihi total pesanan.');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    const sh=ensureBookingSheet_(),now=new Date(),id='BK-'+Utilities.formatDate(now,'Asia/Jakarta','yyyyMMdd-HHmmss')+'-'+Math.floor(100+Math.random()*900),remaining=total-dp;
+    const rec={booking_id:id,created_at:now,customer:customer,phone:phone,pickup_date:date,pickup_time:time,service:service,address:service==='Diantar'?address:'',notes:notes,items_json:JSON.stringify(items),subtotal:subtotal,shipping_fee:shipping,total:total,dp_amount:dp,dp_method:dp>0?dpMethod:'',dp_paid_at:dp>0?now:'',paid_total:dp,remaining_amount:remaining,payment_status:remaining===0?'LUNAS':dp>0?'DP DIBAYAR':'BELUM BAYAR',order_status:'MENUNGGU',completed_at:'',sales_order_id:'',settlement_method:'',settled_at:''};
+    const hs=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(x=>String(x).trim());sh.appendRow(hs.map(h=>Object.prototype.hasOwnProperty.call(rec,h)?rec[h]:''));return {booking_id:id,total:total,dp_amount:dp,remaining_amount:remaining,items:items};
+  }finally{lock.releaseLock();}
+}
+function adminGetBookings(pin){
+  cekPIN(pin);const sh=ensureBookingSheet_(),v=sh.getDataRange().getDisplayValues();if(v.length<2)return [];const hs=v[0].map(x=>String(x).trim());
+  return v.slice(1).filter(r=>r.some(x=>x!=='')).map(r=>{const o={};hs.forEach((h,i)=>o[h]=r[i]);try{o.items=JSON.parse(o.items_json||'[]');}catch(e){o.items=[];}['subtotal','shipping_fee','total','dp_amount','paid_total','remaining_amount'].forEach(k=>o[k]=Number(o[k]||0));return o;}).reverse();
+}
+function adminAddBookingPayment(pin,id,amount,method){
+  cekPIN(pin);amount=Number(amount||0);method=String(method||'').trim();if(!Number.isSafeInteger(amount)||amount<=0)throw new Error('Nominal pembayaran harus lebih dari 0.');
+  if(['TUNAI','QRIS','TRANSFER'].indexOf(method)<0)throw new Error('Metode pembayaran tidak valid.');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const sh=ensureBookingSheet_(),v=sh.getDataRange().getValues(),h=v[0].map(x=>String(x).trim()),ci=h.indexOf('booking_id'),pi=h.indexOf('paid_total'),ri=h.indexOf('remaining_amount'),si=h.indexOf('payment_status'),mi=h.indexOf('settlement_method'),ti=h.indexOf('settled_at');
+    for(let i=1;i<v.length;i++)if(String(v[i][ci])===String(id)){const remaining=Number(v[i][ri]||0);if(amount>remaining)throw new Error('Pembayaran melebihi sisa tagihan.');
+      const paid=Number(v[i][pi]||0)+amount,left=remaining-amount;sh.getRange(i+1,pi+1).setValue(paid);sh.getRange(i+1,ri+1).setValue(left);sh.getRange(i+1,si+1).setValue(left===0?'LUNAS':'DP DIBAYAR');sh.getRange(i+1,mi+1).setValue(method);sh.getRange(i+1,ti+1).setValue(new Date());return {paid_total:paid,remaining_amount:left};}
+    throw new Error('Booking tidak ditemukan.');
+  }finally{lock.releaseLock();}
+}
+function adminUpdateBookingStatus(pin,id,status){
+  cekPIN(pin);status=String(status||'').trim().toUpperCase();if(['MENUNGGU','DIPROSES','SIAP DIAMBIL','SELESAI','DIBATALKAN'].indexOf(status)<0)throw new Error('Status booking tidak valid.');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{const bs=ensureBookingSheet_(),v=bs.getDataRange().getValues(),h=v[0].map(x=>String(x).trim()),ci=h.indexOf('booking_id'),si=h.indexOf('order_status'),co=h.indexOf('completed_at'),sales=h.indexOf('sales_order_id');
+    for(let i=1;i<v.length;i++)if(String(v[i][ci])===String(id)){const row=i+1;
+      if(status==='SELESAI'){if(Number(v[i][h.indexOf('remaining_amount')]||0)>0)throw new Error('Booking belum lunas. Catat pelunasan terlebih dahulu.');
+        if(!String(v[i][sales]||'')){const os=ensureOrderSheet(),oh=os.getRange(1,1,1,os.getLastColumn()).getValues()[0].map(x=>String(x).trim());
+          const rec={order_id:String(v[i][ci]),created_at:v[i][h.indexOf('created_at')],customer:v[i][h.indexOf('customer')],phone:v[i][h.indexOf('phone')],service:v[i][h.indexOf('service')],order_time:v[i][h.indexOf('pickup_time')],address:v[i][h.indexOf('address')],payment:'BOOKING - DP '+String(v[i][h.indexOf('dp_method')]||'-')+' / PELUNASAN '+String(v[i][h.indexOf('settlement_method')]||'-'),notes:'Booking tanggal '+String(v[i][h.indexOf('pickup_date')])+(v[i][h.indexOf('notes')]?' • '+String(v[i][h.indexOf('notes')]):''),items_json:v[i][h.indexOf('items_json')],subtotal:v[i][h.indexOf('subtotal')],shipping_fee:v[i][h.indexOf('shipping_fee')],total:v[i][h.indexOf('total')],status:'SELESAI',completed_at:new Date()};
+          os.appendRow(oh.map(k=>Object.prototype.hasOwnProperty.call(rec,k)?rec[k]:''));bs.getRange(row,sales+1).setValue(String(v[i][ci]));}
+        bs.getRange(row,co+1).setValue(new Date());}
+      bs.getRange(row,si+1).setValue(status);return 'Status booking diperbarui.';}
+    throw new Error('Booking tidak ditemukan.');
+  }finally{lock.releaseLock();}
+}
