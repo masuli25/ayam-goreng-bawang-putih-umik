@@ -1700,6 +1700,12 @@ pair('ORDER', '#' + shortOrderId);
     true,
     totalSize
   );
+  if(order.booking){
+    pair('DP DITERIMA', money(order.dp_amount), true);
+    pair('SUDAH DIBAYAR', money(order.paid_total), true);
+    pair('SISA TAGIHAN', money(order.remaining_amount), true);
+    addText(order.remaining_amount > 0 ? 'STATUS: DP DIBAYAR' : 'STATUS: LUNAS', fontSize, true);
+  }
 
   y += 10;
   divider();
