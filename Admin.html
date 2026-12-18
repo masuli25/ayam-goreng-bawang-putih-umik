@@ -869,12 +869,86 @@ function renderBookings(){
    const row=document.createElement('div');row.className='row';const sel=document.createElement('select');['MENUNGGU','DIPROSES','SIAP DIAMBIL','SELESAI','DIBATALKAN'].forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});sel.value=b.order_status;
    const update=document.createElement('button');update.className='green';update.textContent='SIMPAN STATUS';update.onclick=()=>google.script.run.withSuccessHandler(()=>{message('Status booking diperbarui.');loadBookings();}).withFailureHandler(e=>alert(e.message)).adminUpdateBookingStatus(PIN,b.booking_id,sel.value);row.append(sel,update);card.append(row);
   }
+  const edit=document.createElement('button');edit.className='gold';edit.textContent='EDIT BOOKING';edit.onclick=()=>openUnifiedOrderEditor('BOOKING',b);card.append(edit);
+  const del=document.createElement('button');del.style.background='#b42318';del.style.color='#fff';del.textContent='HAPUS BOOKING';del.onclick=()=>deleteBooking(b.booking_id);card.append(del);
   const print=document.createElement('button');print.className='red';print.textContent='CETAK BUKTI BOOKING';print.onclick=()=>printBookingReceipt(b);card.append(print);box.appendChild(card);
  });
 }
 function printBookingReceipt(b){
  SELECTED_ORDER={booking:true,booking_id:b.booking_id,order_id:b.booking_id,created_at:b.created_at,customer:b.customer,phone:b.phone,service:b.service,order_time:b.pickup_time,address:b.address,notes:b.notes,items:b.items||[],subtotal:b.subtotal,shipping_fee:b.shipping_fee,total:b.total,dp_amount:b.dp_amount,paid_total:b.paid_total,remaining_amount:b.remaining_amount,pickup_date:b.pickup_date};
  google.script.run.withSuccessHandler(s=>renderReceipt(SELECTED_ORDER,s||{})).withFailureHandler(e=>alert(e.message)).adminGetReceiptSettings(PIN);
+}
+
+
+/* EDIT PESANAN TERPADU: WEBSITE / KASIR / BOOKING */
+let EDIT_ORDER_SOURCE='',EDIT_ORDER_ID='',EDIT_ORDER_DATA=null,EDIT_ORDER_ITEMS=[];
+function openUnifiedOrderEditor(source,order){
+ if(!order)return;EDIT_ORDER_SOURCE=String(source||'PESANAN').toUpperCase();EDIT_ORDER_DATA=order;EDIT_ORDER_ID=String(order.order_id||order.booking_id||'');
+ EDIT_ORDER_ITEMS=(order.items||[]).map(x=>({productId:String(x.productId||x.id||''),id:String(x.productId||x.id||''),name:String(x.name||''),basePrice:Number(x.basePrice||x.price||0),price:Number(x.basePrice||x.price||0),qty:Number(x.qty||1),options:(x.options||[]).map(o=>({group:String(o.group||''),name:String(o.name||''),price:Number(o.price||0)})),personName:String(x.personName||'')}));
+ document.getElementById('editOrderHeading').textContent='EDIT '+(EDIT_ORDER_SOURCE==='BOOKING'?'BOOKING':'PESANAN')+' • '+EDIT_ORDER_ID;
+ document.getElementById('editOrderCustomer').value=order.customer||'';document.getElementById('editOrderPhone').value=order.phone||'';
+ document.getElementById('editOrderTime').value=EDIT_ORDER_SOURCE==='BOOKING'?(order.pickup_time||''):(order.order_time||'');
+ document.getElementById('editOrderService').value=order.service||'';document.getElementById('editOrderShipping').value=Number(order.shipping_fee||0);
+ document.getElementById('editOrderAddress').value=order.address||'';document.getElementById('editOrderNotes').value=order.notes||'';
+ const isBooking=EDIT_ORDER_SOURCE==='BOOKING';document.getElementById('editBookingDateWrap').classList.toggle('hidden',!isBooking);
+ document.getElementById('editOrderDate').value=isBooking?String(order.pickup_date||'').substring(0,10):'';
+ const payInfo=document.getElementById('editOrderPaymentInfo');
+ payInfo.textContent=isBooking?'Pembayaran tercatat: '+money(order.paid_total||0)+' • DP awal: '+money(order.dp_amount||0)+'. Nominal pembayaran tidak diubah oleh edit menu.':'Pembayaran dan metode transaksi yang sudah tercatat akan dipertahankan.';
+ const productSelect=document.getElementById('editAddProduct');productSelect.innerHTML='';
+ const blank=document.createElement('option');blank.value='';blank.textContent='-- Pilih produk --';productSelect.appendChild(blank);
+ (DATA.produk||[]).filter(p=>String(p.tersedia||'YA').toUpperCase()==='YA').forEach(p=>{const o=document.createElement('option');o.value=String(p.id);o.textContent=p.nama_produk+' • '+money(p.harga);productSelect.appendChild(o);});
+ renderEditOrderItems();renderEditAddOptions();updateEditOrderTotals();
+ document.getElementById('unifiedOrderEditShade').classList.remove('hidden');
+}
+function closeUnifiedOrderEditor(){document.getElementById('unifiedOrderEditShade').classList.add('hidden');EDIT_ORDER_DATA=null;EDIT_ORDER_ITEMS=[];}
+function renderEditOrderItems(){
+ const box=document.getElementById('editOrderItems');box.innerHTML='';
+ if(!EDIT_ORDER_ITEMS.length){box.textContent='Belum ada menu. Tambahkan minimal satu menu.';return;}
+ EDIT_ORDER_ITEMS.forEach((item,i)=>{
+  const row=document.createElement('div');row.className='edit-line';const info=document.createElement('div');info.style.flex='1';const title=document.createElement('strong');title.textContent=(item.personName?item.personName+' — ':'')+item.name;
+  const opts=document.createElement('div');opts.className='muted';opts.textContent=(item.options||[]).map(o=>o.group+': '+o.name).join(' • ')||'Tanpa pilihan';
+  const price=document.createElement('div');price.className='muted';price.textContent=money(Number(item.basePrice||0)+(item.options||[]).reduce((s,o)=>s+Number(o.price||0),0))+' / menu';
+  info.append(title,opts,price);const qty=document.createElement('input');qty.type='number';qty.min='0';qty.max='99';qty.value=item.qty;qty.title='Isi 0 untuk menghapus menu';qty.onchange=()=>{const n=Number(qty.value);if(!Number.isInteger(n)||n<0||n>99){alert('Jumlah harus 0 sampai 99.');qty.value=item.qty;return;}if(n===0)EDIT_ORDER_ITEMS.splice(i,1);else item.qty=n;renderEditOrderItems();updateEditOrderTotals();};
+  const remove=document.createElement('button');remove.type='button';remove.textContent='HAPUS';remove.style.background='#b42318';remove.style.color='#fff';remove.onclick=()=>{EDIT_ORDER_ITEMS.splice(i,1);renderEditOrderItems();updateEditOrderTotals();};
+  row.append(info,qty,remove);box.appendChild(row);
+ });
+}
+function renderEditAddOptions(){
+ const box=document.getElementById('editAddOptions');box.innerHTML='';const id=document.getElementById('editAddProduct').value;
+ const rows=(DATA.pilihan||[]).filter(x=>String(x.produk_id)===String(id)),groups=[...new Set(rows.map(x=>String(x.grup||'').trim()).filter(Boolean))];
+ groups.forEach(g=>{const label=document.createElement('label');label.textContent=g;const select=document.createElement('select');select.dataset.group=g;
+ rows.filter(x=>String(x.grup||'').trim()===g&&String(x.tersedia||'READY').toUpperCase()==='READY').forEach(x=>{const o=document.createElement('option');o.value=String(x.nama_pilihan);o.textContent=String(x.nama_pilihan)+(Number(x.tambahan_harga||0)>0?' (+'+money(x.tambahan_harga)+')':'');select.appendChild(o);});
+ if(!select.options.length){const o=document.createElement('option');o.value='';o.textContent='Tidak ada pilihan tersedia';select.appendChild(o);select.disabled=true;}
+ box.append(label,select);
+ });
+}
+function addItemToOrderEditor(){
+ const id=document.getElementById('editAddProduct').value;if(!id){alert('Pilih produk terlebih dahulu.');return;}
+ const p=(DATA.produk||[]).find(x=>String(x.id)===id);if(!p)return;
+ const qty=Number(document.getElementById('editAddQty').value||1);if(!Number.isInteger(qty)||qty<1||qty>99){alert('Jumlah harus 1 sampai 99.');return;}
+ const selects=[...document.querySelectorAll('#editAddOptions select')];if(selects.some(s=>s.disabled||!s.value)){alert('Pilihan menu belum lengkap atau tidak tersedia.');return;}
+ const rows=(DATA.pilihan||[]).filter(x=>String(x.produk_id)===id),options=selects.map(s=>{const c=rows.find(x=>String(x.grup||'').trim()===s.dataset.group&&String(x.nama_pilihan)===s.value);return {group:s.dataset.group,name:s.value,price:Number(c&&c.tambahan_harga||0)};});
+ const key=id+'|'+options.map(o=>o.group+'='+o.name).join('|'),old=EDIT_ORDER_ITEMS.find(x=>x._editKey===key&&!x.personName);
+ if(old){if(old.qty+qty>99){alert('Jumlah maksimal 99.');return;}old.qty+=qty;}
+ else EDIT_ORDER_ITEMS.push({productId:id,id:id,name:p.nama_produk,basePrice:Number(p.harga||0),price:Number(p.harga||0),qty:qty,options:options,personName:'',_editKey:key});
+ document.getElementById('editAddProduct').value='';document.getElementById('editAddQty').value='1';renderEditAddOptions();renderEditOrderItems();updateEditOrderTotals();
+}
+function updateEditOrderTotals(){
+ const subtotal=EDIT_ORDER_ITEMS.reduce((s,x)=>s+(Number(x.basePrice||0)+(x.options||[]).reduce((t,o)=>t+Number(o.price||0),0))*Number(x.qty||0),0),shipping=Number(document.getElementById('editOrderShipping').value||0);
+ document.getElementById('editOrderSubtotal').textContent=money(subtotal);document.getElementById('editOrderShippingPreview').textContent=money(shipping);document.getElementById('editOrderTotal').textContent=money(subtotal+shipping);
+}
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='editOrderShipping')updateEditOrderTotals();});
+function saveUnifiedOrderEdit(){
+ if(!EDIT_ORDER_DATA||!EDIT_ORDER_ITEMS.length){alert('Pesanan harus memiliki minimal satu menu.');return;}
+ const customer=document.getElementById('editOrderCustomer').value.trim(),shipping=Number(document.getElementById('editOrderShipping').value||0);if(!customer){alert('Nama pelanggan wajib diisi.');return;}
+ if(!Number.isSafeInteger(shipping)||shipping<0){alert('Ongkos kirim tidak valid.');return;}
+ const data={customer:customer,phone:document.getElementById('editOrderPhone').value.trim(),service:document.getElementById('editOrderService').value.trim(),order_time:document.getElementById('editOrderTime').value.trim(),pickup_time:document.getElementById('editOrderTime').value.trim(),pickup_date:document.getElementById('editOrderDate').value,shipping_fee:shipping,address:document.getElementById('editOrderAddress').value.trim(),notes:document.getElementById('editOrderNotes').value.trim(),items:EDIT_ORDER_ITEMS.map(x=>({productId:x.productId||x.id,qty:x.qty,options:x.options||[],personName:x.personName||''}))};
+ if(!confirm('Simpan perubahan pesanan ini? Total baru: '+document.getElementById('editOrderTotal').textContent))return;
+ google.script.run.withSuccessHandler(res=>{message('Pesanan berhasil diperbarui. Total: '+money(res.total));closeUnifiedOrderEditor();if(EDIT_ORDER_SOURCE==='BOOKING')loadBookings();else loadOrders();}).withFailureHandler(err=>alert('Gagal mengedit pesanan: '+(err.message||String(err)))).adminEditOrderUnified(PIN,EDIT_ORDER_SOURCE,EDIT_ORDER_ID,data);
+}
+function deleteBooking(id){
+ if(!confirm('Hapus booking '+id+'? Data booking tidak dapat dikembalikan. Jika sudah selesai dan masuk laporan, catatan penjualan tetap disimpan.'))return;
+ google.script.run.withSuccessHandler(res=>{message(res.kept_sales_record?'Booking dihapus; riwayat penjualan tetap tersimpan.':'Booking berhasil dihapus.');loadBookings();}).withFailureHandler(err=>alert('Gagal menghapus booking: '+(err.message||String(err)))).adminDeleteBooking(PIN,id);
 }
 
 /* PESANAN */
@@ -1034,7 +1108,10 @@ function renderOrders(){
     buttonDelete.style.border = 'none';
     buttonDelete.onclick = () => deleteOrder(order.order_id);
 
-    actions.append(buttonDetail, buttonDelete);
+    const buttonEdit = document.createElement('button');
+    buttonEdit.textContent = 'EDIT PESANAN';
+    buttonEdit.onclick = () => openUnifiedOrderEditor('PESANAN', order);
+    actions.append(buttonDetail, buttonEdit, buttonDelete);
     div.append(title, detail, status, actions);
     list.appendChild(div);
   });
@@ -1950,5 +2027,41 @@ function logout(){
 }
 
 </script>
+
+<style>
+#unifiedOrderEditShade{position:fixed;inset:0;background:rgba(0,0,0,.58);z-index:10050;overflow:auto;padding:18px;display:flex;align-items:flex-start;justify-content:center}
+#unifiedOrderEditShade.hidden{display:none}
+#unifiedOrderEditPanel{background:#fff;width:min(760px,100%);margin:12px auto;padding:18px;border-radius:14px;max-height:calc(100vh - 60px);overflow:auto;color:#202124}
+#unifiedOrderEditPanel .edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#unifiedOrderEditPanel input,#unifiedOrderEditPanel select,#unifiedOrderEditPanel textarea{width:100%;box-sizing:border-box}
+#unifiedOrderEditPanel .edit-line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid #e5e7eb;border-radius:9px;margin:7px 0}
+#unifiedOrderEditPanel .edit-line input{max-width:82px}
+@media(max-width:560px){#unifiedOrderEditPanel .edit-grid{grid-template-columns:1fr}#unifiedOrderEditPanel{padding:13px}}
+</style>
+<div id="unifiedOrderEditShade" class="hidden">
+ <div id="unifiedOrderEditPanel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h3 id="editOrderHeading">EDIT PESANAN</h3><button type="button" onclick="closeUnifiedOrderEditor()">TUTUP</button></div>
+  <div class="edit-grid">
+   <div><label>Nama Pelanggan *</label><input id="editOrderCustomer" maxlength="100"></div>
+   <div><label>Nomor WhatsApp</label><input id="editOrderPhone" maxlength="30"></div>
+   <div id="editBookingDateWrap" class="hidden"><label>Tanggal Booking *</label><input id="editOrderDate" type="date"></div>
+   <div><label>Jam / Waktu Pesanan</label><input id="editOrderTime" placeholder="Contoh: 10:00"></div>
+   <div><label>Metode / Layanan</label><input id="editOrderService" placeholder="Diantar / Ambil sendiri / DATANG LANGSUNG"></div>
+   <div><label>Ongkos Kirim (Rp)</label><input id="editOrderShipping" type="number" min="0" step="1"></div>
+  </div>
+  <label>Alamat</label><textarea id="editOrderAddress" rows="2"></textarea>
+  <label>Catatan</label><textarea id="editOrderNotes" rows="2"></textarea>
+  <hr><h3>Menu dalam Pesanan</h3><div id="editOrderItems"></div>
+  <div class="item" style="margin-top:12px">
+   <h3>Tambah Menu</h3>
+   <label>Pilih Produk</label><select id="editAddProduct" onchange="renderEditAddOptions()"></select>
+   <div id="editAddOptions"></div>
+   <div class="row"><div><label>Jumlah</label><input id="editAddQty" type="number" min="1" max="99" value="1"></div><div style="display:flex;align-items:end"><button type="button" class="gold" onclick="addItemToOrderEditor()">TAMBAH MENU</button></div></div>
+  </div>
+  <div class="item"><div>Subtotal: <strong id="editOrderSubtotal">Rp0</strong></div><div>Ongkos kirim: <strong id="editOrderShippingPreview">Rp0</strong></div><div>Total baru: <strong id="editOrderTotal">Rp0</strong></div><div id="editOrderPaymentInfo" class="muted"></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="gold" onclick="saveUnifiedOrderEdit()">SIMPAN PERUBAHAN</button><button type="button" onclick="closeUnifiedOrderEditor()">BATAL</button></div>
+ </div>
+</div>
+
 </body>
 </html>
