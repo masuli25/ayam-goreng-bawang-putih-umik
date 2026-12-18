@@ -771,6 +771,111 @@ function saveManualOrder(){
 document.addEventListener('input',function(e){if(e.target&&['manualCustomer','manualNotes'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');}});
 document.addEventListener('change',function(e){if(e.target&&['manualPayment','manualPaid'].includes(e.target.id)){MANUAL_SAVED_ORDER=null;document.getElementById('kasirPrintButton')?.classList.add('hidden');}});
 
+
+/* BOOKING PESANAN TERJADWAL */
+let BOOKING_CART=[],BOOKING_SELECTED_PRODUCT=null,BOOKINGS=[];
+function bookingChoices(id){return (DATA.pilihan||[]).filter(x=>String(x.produk_id)===String(id));}
+function bookingChoiceReady(x){return String(x.tersedia||'READY').toUpperCase()==='READY';}
+function renderBookingProducts(){
+ const grid=document.getElementById('bookingProductGrid');if(!grid)return;grid.innerHTML='';
+ (DATA.produk||[]).filter(p=>String(p.tersedia||'YA').toUpperCase()==='YA').forEach(p=>{
+  const card=document.createElement('div');card.className='admin-product-card';
+  const img=document.createElement('img');img.src=p.foto_url||'';img.alt=p.nama_produk||'Foto produk';img.onerror=function(){this.style.display='none';};
+  const meta=document.createElement('div');meta.className='product-meta';const name=document.createElement('strong');name.textContent=p.nama_produk||'Tanpa nama';
+  const price=document.createElement('div');price.className='muted';price.textContent=money(p.harga);
+  const add=document.createElement('button');add.className='gold';add.textContent='+ PILIH';add.onclick=()=>openBookingOptions(p.id);
+  meta.append(name,price,add);card.append(img,meta);grid.appendChild(card);
+ });
+}
+function openBookingOptions(id){
+ const p=(DATA.produk||[]).find(x=>String(x.id)===String(id));if(!p)return;BOOKING_SELECTED_PRODUCT=p;
+ const rows=bookingChoices(id),groups=[...new Set(rows.map(x=>String(x.grup||'').trim()).filter(Boolean))];
+ if(!groups.length){addBookingProduct(p,[],'');return;}
+ document.getElementById('manualOptionTitle').textContent=p.nama_produk;document.getElementById('manualPersonName').value='';
+ const fields=document.getElementById('manualOptionFields');fields.innerHTML='';let blocked=false;
+ groups.forEach(g=>{
+  const choices=rows.filter(x=>String(x.grup||'').trim()===g),ready=choices.filter(bookingChoiceReady),wrap=document.createElement('div');wrap.className='manual-option-group';
+  const label=document.createElement('label');label.textContent=g==='AYAM'?'Pilih Jenis Ayam':g==='SAMBAL'?'Pilih Sambal':'Pilih '+g;
+  const select=document.createElement('select');select.dataset.group=g;
+  choices.forEach(c=>{const o=document.createElement('option');o.value=String(c.nama_pilihan||'');o.textContent=String(c.nama_pilihan||'')+(Number(c.tambahan_harga||0)>0?' (+'+money(c.tambahan_harga)+')':'')+(bookingChoiceReady(c)?'':' — HABIS');o.disabled=!bookingChoiceReady(c);select.appendChild(o);});
+  if(ready.length)select.value=String(ready[0].nama_pilihan);else{select.disabled=true;blocked=true;}wrap.append(label,select);fields.appendChild(wrap);
+ });
+ document.getElementById('manualConfirmOption').disabled=blocked;document.getElementById('manualConfirmOption').onclick=confirmBookingOptions;
+ document.querySelector('#manualOptionShade .row button:first-child').onclick=closeBookingOptions;document.getElementById('manualOptionShade').classList.remove('hidden');
+}
+function closeBookingOptions(){
+ document.getElementById('manualOptionShade').classList.add('hidden');BOOKING_SELECTED_PRODUCT=null;
+ document.getElementById('manualConfirmOption').onclick=confirmManualOptions;document.querySelector('#manualOptionShade .row button:first-child').onclick=closeManualOptions;
+}
+function confirmBookingOptions(){
+ if(!BOOKING_SELECTED_PRODUCT)return;const p=BOOKING_SELECTED_PRODUCT,rows=bookingChoices(p.id),selects=[...document.querySelectorAll('#manualOptionFields select')];
+ if(selects.some(s=>s.disabled||!s.value)){alert('Pilihan menu ini belum tersedia.');return;}
+ const opts=selects.map(s=>{const c=rows.find(x=>String(x.grup||'').trim()===s.dataset.group&&String(x.nama_pilihan)===s.value&&bookingChoiceReady(x));if(!c)throw new Error('Pilihan tidak valid.');return {group:s.dataset.group,name:String(c.nama_pilihan),price:Number(c.tambahan_harga||0)};});
+ const person=document.getElementById('manualPersonName').value.trim();closeBookingOptions();addBookingProduct(p,opts,person);
+}
+function addBookingProduct(p,opts,person){
+ const key=String(p.id)+'::'+(opts||[]).map(x=>x.group+'='+x.name).join('|')+'::'+String(person||'').toLowerCase(),old=BOOKING_CART.find(x=>x.key===key);
+ if(old)old.qty++;else BOOKING_CART.push({key:key,productId:String(p.id),name:p.nama_produk,basePrice:Number(p.harga||0),options:opts||[],personName:String(person||''),qty:1});renderBookingCart();
+}
+function changeBookingQty(key,delta){const x=BOOKING_CART.find(y=>y.key===key);if(!x)return;x.qty+=delta;if(x.qty<=0)BOOKING_CART=BOOKING_CART.filter(y=>y.key!==key);renderBookingCart();}
+function bookingUnitPrice(x){return Number(x.basePrice||0)+(x.options||[]).reduce((s,o)=>s+Number(o.price||0),0);}
+function renderBookingCart(){
+ const box=document.getElementById('bookingCart');if(!box)return;box.innerHTML='';
+ if(!BOOKING_CART.length)box.textContent='Belum ada menu dipilih.';
+ BOOKING_CART.forEach(x=>{
+  const row=document.createElement('div');row.className='manual-cart-row';const details=document.createElement('div'),name=document.createElement('strong');name.textContent=(x.personName?x.personName+' — ':'')+x.name;
+  const opts=document.createElement('div');opts.className='muted';opts.textContent=(x.options||[]).map(o=>o.group+': '+o.name).join(' • ')||'Tanpa pilihan tambahan';
+  const sub=document.createElement('div');sub.className='muted';sub.textContent=money(bookingUnitPrice(x))+' × '+x.qty+' = '+money(bookingUnitPrice(x)*x.qty);details.append(name,opts,sub);
+  const ctr=document.createElement('div');ctr.className='qty-controls';const minus=document.createElement('button');minus.textContent='−';minus.onclick=()=>changeBookingQty(x.key,-1);const qty=document.createElement('strong');qty.textContent=x.qty;const plus=document.createElement('button');plus.textContent='+';plus.onclick=()=>changeBookingQty(x.key,1);ctr.append(minus,qty,plus);row.append(details,ctr);box.appendChild(row);
+ });
+ const subtotal=BOOKING_CART.reduce((s,x)=>s+bookingUnitPrice(x)*x.qty,0);document.getElementById('bookingSubtotal').textContent='Subtotal: '+money(subtotal);updateBookingPreview();
+}
+function updateBookingPreview(){
+ const sub=BOOKING_CART.reduce((s,x)=>s+bookingUnitPrice(x)*x.qty,0),ship=Number(document.getElementById('bookingShipping').value||0),dp=Number(document.getElementById('bookingDP').value||0),total=sub+ship;
+ document.getElementById('bookingTotalPreview').textContent=money(total);document.getElementById('bookingDPPreview').textContent=money(dp);document.getElementById('bookingRemainingPreview').textContent=money(total-dp);
+}
+function toggleBookingAddress(){document.getElementById('bookingAddressWrap').classList.toggle('hidden',document.getElementById('bookingService').value!=='Diantar');}
+function clearBookingForm(){
+ if(!confirm('Kosongkan form booking ini?'))return;BOOKING_CART=[];['bookingCustomer','bookingPhone','bookingDate','bookingAddress','bookingNotes'].forEach(id=>document.getElementById(id).value='');
+ document.getElementById('bookingTime').value='10:00';document.getElementById('bookingService').value='Ambil sendiri';document.getElementById('bookingShipping').value='0';document.getElementById('bookingDP').value='0';toggleBookingAddress();renderBookingCart();
+}
+function saveBooking(){
+ const customer=document.getElementById('bookingCustomer').value.trim(),date=document.getElementById('bookingDate').value,time=document.getElementById('bookingTime').value;
+ if(!customer){alert('Nama pelanggan wajib diisi.');return;}if(!date||!time){alert('Tanggal dan jam wajib diisi.');return;}if(!BOOKING_CART.length){alert('Pilih minimal satu menu.');return;}
+ const subtotal=BOOKING_CART.reduce((s,x)=>s+bookingUnitPrice(x)*x.qty,0),shipping=Number(document.getElementById('bookingShipping').value||0),dp=Number(document.getElementById('bookingDP').value||0);
+ if(!Number.isSafeInteger(shipping)||shipping<0||!Number.isSafeInteger(dp)||dp<0||dp>subtotal+shipping){alert('Ongkir atau DP tidak valid.');return;}
+ const service=document.getElementById('bookingService').value,address=document.getElementById('bookingAddress').value.trim();if(service==='Diantar'&&!address){alert('Alamat pengantaran wajib diisi.');return;}
+ const data={customer:customer,phone:document.getElementById('bookingPhone').value.trim(),pickup_date:date,pickup_time:time,service:service,address:address,notes:document.getElementById('bookingNotes').value.trim(),shipping_fee:shipping,dp_amount:dp,dp_method:document.getElementById('bookingDPMethod').value,items:BOOKING_CART.map(x=>({productId:x.productId,qty:x.qty,options:x.options,personName:x.personName}))};
+ if(!confirm('Simpan booking '+customer+' tanggal '+date+' sebesar '+money(subtotal+shipping)+'?'))return;
+ google.script.run.withSuccessHandler(res=>{message('Booking tersimpan: '+res.booking_id);BOOKING_CART=[];['bookingCustomer','bookingPhone','bookingDate','bookingAddress','bookingNotes'].forEach(id=>document.getElementById(id).value='');document.getElementById('bookingDP').value='0';document.getElementById('bookingShipping').value='0';renderBookingCart();loadBookings();}).withFailureHandler(err=>alert('Gagal menyimpan booking: '+(err.message||String(err)))).adminCreateBooking(PIN,data);
+}
+function loadBookings(){const box=document.getElementById('bookingList');if(!box)return;box.textContent='Memuat booking...';google.script.run.withSuccessHandler(d=>{BOOKINGS=Array.isArray(d)?d:[];renderBookings();}).withFailureHandler(e=>box.textContent='Gagal memuat booking: '+(e.message||String(e))).adminGetBookings(PIN);}
+function renderBookings(){
+ const box=document.getElementById('bookingList');if(!box)return;box.innerHTML='';const filter=document.getElementById('bookingFilterDate').value,rows=BOOKINGS.filter(b=>!filter||String(b.pickup_date)===filter);
+ if(!rows.length){box.textContent='Belum ada booking pada tanggal ini.';return;}
+ rows.forEach(b=>{
+  const card=document.createElement('div');card.className='item';const title=document.createElement('strong');title.textContent=b.booking_id+' • '+b.customer;
+  const schedule=document.createElement('div');schedule.className='muted';schedule.textContent='Jadwal: '+b.pickup_date+' '+b.pickup_time+' • '+b.service;
+  const items=document.createElement('div');items.className='muted';items.textContent=(b.items||[]).map(x=>x.qty+'x '+x.name).join(', ');
+  const summary=document.createElement('div');summary.style.margin='8px 0';summary.textContent='Total '+money(b.total)+' • DP '+money(b.dp_amount)+' • Dibayar '+money(b.paid_total)+' • Sisa '+money(b.remaining_amount);
+  const state=document.createElement('div');state.textContent='Pembayaran: '+b.payment_status+' | Pesanan: '+b.order_status;card.append(title,schedule,items,summary,state);
+  if(b.order_status!=='SELESAI'&&b.order_status!=='DIBATALKAN'&&Number(b.remaining_amount)>0){
+   const row=document.createElement('div');row.className='row';const amount=document.createElement('input');amount.type='number';amount.min='1';amount.max=String(b.remaining_amount);amount.placeholder='Nominal pembayaran';
+   const method=document.createElement('select');['TUNAI','QRIS','TRANSFER'].forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;method.appendChild(o);});row.append(amount,method);
+   const pay=document.createElement('button');pay.className='gold';pay.textContent='CATAT PEMBAYARAN';pay.onclick=()=>{const n=Number(amount.value);if(!Number.isSafeInteger(n)||n<=0){alert('Masukkan nominal pembayaran.');return;}google.script.run.withSuccessHandler(()=>{message('Pembayaran booking diperbarui.');loadBookings();}).withFailureHandler(e=>alert(e.message)).adminAddBookingPayment(PIN,b.booking_id,n,method.value);};card.append(row,pay);
+  }
+  if(b.order_status!=='SELESAI'&&b.order_status!=='DIBATALKAN'){
+   const row=document.createElement('div');row.className='row';const sel=document.createElement('select');['MENUNGGU','DIPROSES','SIAP DIAMBIL','SELESAI','DIBATALKAN'].forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent=s;sel.appendChild(o);});sel.value=b.order_status;
+   const update=document.createElement('button');update.className='green';update.textContent='SIMPAN STATUS';update.onclick=()=>google.script.run.withSuccessHandler(()=>{message('Status booking diperbarui.');loadBookings();}).withFailureHandler(e=>alert(e.message)).adminUpdateBookingStatus(PIN,b.booking_id,sel.value);row.append(sel,update);card.append(row);
+  }
+  const print=document.createElement('button');print.className='red';print.textContent='CETAK BUKTI BOOKING';print.onclick=()=>printBookingReceipt(b);card.append(print);box.appendChild(card);
+ });
+}
+function printBookingReceipt(b){
+ SELECTED_ORDER={booking:true,booking_id:b.booking_id,order_id:b.booking_id,created_at:b.created_at,customer:b.customer,phone:b.phone,service:b.service,order_time:b.pickup_time,address:b.address,notes:b.notes,items:b.items||[],subtotal:b.subtotal,shipping_fee:b.shipping_fee,total:b.total,dp_amount:b.dp_amount,paid_total:b.paid_total,remaining_amount:b.remaining_amount,pickup_date:b.pickup_date};
+ google.script.run.withSuccessHandler(s=>renderReceipt(SELECTED_ORDER,s||{})).withFailureHandler(e=>alert(e.message)).adminGetReceiptSettings(PIN);
+}
+
 /* PESANAN */
 function loadOrders(){
   const list = document.getElementById('orderList');
@@ -1412,7 +1517,7 @@ function renderReceipt(order, settings){
   divider();
 
   // INFORMASI PESANAN
-  addText('STRUK PESANAN', sectionSize, true);
+  addText(order.booking ? 'BUKTI BOOKING PESANAN' : 'STRUK PESANAN', sectionSize, true);
 
   var rawOrderId = String(
   order.id || order.order_id || order.orderId || ''
@@ -1424,6 +1529,7 @@ function renderReceipt(order, settings){
 
 pair('ORDER', '#' + shortOrderId);
   pair('Tanggal', order.created_at || '');
+  if(order.booking){ pair('Jadwal', String(order.pickup_date||'')+' '+String(order.order_time||''), true); }
 
   divider();
 
@@ -1682,6 +1788,8 @@ function localDateString(date){
 document.addEventListener('DOMContentLoaded',function(){
   const dateInput=document.getElementById('platformDate');
   if(dateInput) dateInput.value=localDateString(new Date());
+  const bd=document.getElementById('bookingDate');if(bd){bd.min=localDateString(new Date());bd.value=localDateString(new Date());}
+  const bf=document.getElementById('bookingFilterDate');if(bf)bf.value=localDateString(new Date());
 });
 
 function handleReportPeriodChange(){
